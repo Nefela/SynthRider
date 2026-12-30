@@ -50,9 +50,12 @@ await page.mouse.up();
 await page.evaluate(() => window.__game.game.quit());
 await page.waitForTimeout(200);
 
-// --- autopilot drive to first checkpoint (up to 2 attempts, random traffic) ---
+// --- autopilot drive to first checkpoint (milder tuning for stability, real driving) ---
 await page.evaluate(() => {
   const g = window.__game.game;
+  g.save.settings.tuning.densityMul = 0.6;
+  g.save.settings.tuning.rampMul = 0.6;
+  g.applySettings();
   const inp = window.__game.input;
   const lanes = [-3.2, 0, 3.2];
   const half = (c) => (c.w + 1.9) / 2 + 0.5;
@@ -64,27 +67,18 @@ await page.evaluate(() => {
     return m;
   };
   const sideClear = (cand) => !g.traffic.cars.some((c) => c.z > -10 && c.z < 25 && Math.abs(c.x - cand) < half(c));
-  window.__t = 0;
   window.__bot = setInterval(() => {
     if (g.phase !== 'running') return;
     const cur = lanes.reduce((a, b) => (Math.abs(b - g.playerX) < Math.abs(a - g.playerX) ? b : a));
-    const curNa = nearestAhead(cur);
-    if (curNa < 70) {
-      let best = cur;
-      let bv = curNa;
-      for (const l of lanes) {
-        if (!sideClear(l)) continue;
-        const v = nearestAhead(l);
-        if (v > bv + 10) { bv = v; best = l; }
-      }
-      window.__t = best;
-    } else if (sideClear(window.__t)) {
-      // keep committed target
-    } else {
-      window.__t = cur;
+    let best = cur;
+    let bv = nearestAhead(cur);
+    for (const l of lanes) {
+      if (!sideClear(l)) continue;
+      const v = nearestAhead(l);
+      if (v > bv + 8) { bv = v; best = l; }
     }
-    inp.state.axis = Math.max(-1, Math.min(1, (window.__t - g.playerX) / 2));
-  }, 30);
+    inp.state.axis = Math.max(-1, Math.min(1, (best - g.playerX) / 2));
+  }, 25);
 });
 let reached = false;
 let liveVolts = 0;
