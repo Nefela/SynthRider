@@ -1,4 +1,4 @@
-import { BAL, type PresetId } from './balance';
+import { BAL, applyTuning, type PresetId } from './balance';
 import { Rng, dailySeed } from './rng';
 import { Traffic } from '../traffic/traffic';
 import { Economy } from '../economy/economy';
@@ -6,6 +6,7 @@ import { LocalSave, type SaveBackend, type SaveData } from '../save/save';
 import { computeMods, type Mods } from '../garage/garage';
 import { rollChoices, type PerkId } from '../perks/perks';
 import { applyRun, fillQuests, refillDone } from '../quests/quests';
+import { EventSystem, type EventId } from '../events/events';
 import type { GameEvents, Phase, RunResult } from './types';
 
 export interface RunStats {
@@ -14,6 +15,8 @@ export interface RunStats {
   nitroTime: number;
   maxCombo: number;
 }
+
+export type Atmosphere = 'sunset' | 'night' | 'day';
 
 export class Game {
   phase: Phase = 'boot';
@@ -24,6 +27,7 @@ export class Game {
   traffic = new Traffic(this.rng);
   economy = new Economy();
   events: Partial<GameEvents> = {};
+  world = new EventSystem();
 
   time = 0;
   distance = 0;
@@ -51,25 +55,37 @@ export class Game {
   invulnT = 0;
   slowmoT = 0;
   isDaily = false;
-  night = false;
+  retro = false;
+  atmosphere: Atmosphere = 'sunset';
+  private atmoTimer = 40;
+  private laneIndex = 1;
+  private lastSteer = 0;
   runStats: RunStats = { nearMisses: 0, distance: 0, nitroTime: 0, maxCombo: 1 };
   questFlash: { completed: number; gained: number } | null = null;
 
   constructor(backend: SaveBackend = new LocalSave()) {
     this.backend = backend;
     this.save = backend.load();
+    applyTuning(this.save.settings.tuning);
     fillQuests(this.save, new Rng((Date.now() % 0x7fffffff) | 0));
     this.economy.onCombo = (m) => this.events.combo?.(m);
   }
 
-  startRun(preset: PresetId, daily = false): void {
+  applySettings(): void {
+    applyTuning(this.save.settings.tuning);
+  }
+
+  startRun(preset: PresetId, daily = false, retro = false): void {
     this.preset = preset;
     this.isDaily = daily;
+    this.retro = retro;
     this.rng = new Rng(daily ? dailySeed() : (Math.random() * 0x7fffffff) | 0);
     this.traffic = new Traffic(this.rng);
+    this.traffic.prime();
+    this.world.reset();
     this.economy.reset();
     this.mods = computeMods(this.save.upgrades);
-    this.shield = this.rng.chance(this.mods.shieldChance);
+    this.shield = !retro && this.rng.chance(this.mods.shieldChance);
     this.perks.clear();
     this.perkChoices = [];
     this.phantomCharges = 0;
@@ -77,7 +93,10 @@ export class Game {
     this.phoenixUsed = false;
     this.invulnT = 0;
     this.slowmoT = 0;
-    this.night = false;
+    this.atmosphere = 'sunset';
+    this.atmoTimer = 40;
+    this.laneIndex = 1;
+    this.lastSteer = 0;
     this.runStats = { nearMisses: 0, distance: 0, nitroTime: 0, maxCombo: 1 };
     this.questFlash = null;
     this.time = 0;
@@ -111,25 +130,70 @@ export class Game {
     if (this.slowmoT > 0) this.slowmoT -= dt;
   }
 
+  private density(): number {
+    const P = BAL.presets[this.preset];
+    const pc = BAL.pacing;
+    const ramp = Math.min(1, this.time / pc.rampTime);
+    const boost = Math.min(pc.maxBoost, this.checkpointIdx * pc.cpBoost);
+    return P.density * pc.userDensity * (pc.startDensity + (1 - pc.startDensity) * ramp + boost);
+  }
+
   private sim(dt: number): void {
     const P = BAL.presets[this.preset];
     this.time += dt;
-    const base = Math.min(BAL.speed.base + P.ramp * this.time, BAL.speed.max);
+    const base = Math.min(BAL.speed.base + P.ramp * BAL.pacing.userRamp * this.time, BAL.speed.max);
     this.speed = base * (this.nitroActive ? BAL.nitro.speedMul : 1) * (this.perks.has('overclock') ? 1.1 : 1);
 
     const limit = BAL.roadHalf - BAL.player.width / 2;
     const prevX = this.playerX;
-    if (this.input.dragTarget !== null) {
-      this.playerX += (this.input.dragTarget - this.playerX) * Math.min(1, this.mods.dragLerp * dt);
+    if (this.retro) {
+      if (this.input.steer !== 0 && this.input.steer !== this.lastSteer) {
+        this.laneIndex = Math.max(0, Math.min(BAL.lanes - 1, this.laneIndex + this.input.steer));
+      }
+      this.lastSteer = this.input.steer;
+      const target = (this.laneIndex - 1) * BAL.laneWidth;
+      this.playerX += (target - this.playerX) * Math.min(1, 18 * dt);
+    } else if (this.input.dragTarget !== null) {
+      const lerp = this.world.raining && !this.perks.has('rainCoat') ? this.mods.dragLerp * 0.45 : this.mods.dragLerp;
+      this.playerX += (this.input.dragTarget - this.playerX) * Math.min(1, lerp * dt);
     } else {
-      this.playerX += this.input.steer * this.mods.steerSpeed * dt;
+      const steer = this.mods.steerSpeed * (this.world.raining && !this.perks.has('rainCoat') ? 0.7 : 1);
+      this.playerX += this.input.steer * steer * dt;
+      if (this.world.raining && !this.perks.has('rainCoat')) this.playerX += Math.sin(this.time * 3) * 0.4 * dt;
     }
     this.playerX = Math.max(-limit, Math.min(limit, this.playerX));
     const v = (this.playerX - prevX) / dt;
     this.steerV += (v - this.steerV) * Math.min(1, 10 * dt);
 
     const gapMul = this.perks.has('vikhry') ? 1.5 : 1;
-    const ev = this.traffic.update(dt, this.speed, this.playerX, P.density, gapMul);
+    const ev = this.traffic.update(dt, this.speed, this.playerX, this.density(), gapMul);
+
+    if (!this.retro) {
+      this.atmoTimer -= dt;
+      if (this.atmoTimer <= 0) {
+        const options: Atmosphere[] = ['sunset', 'night', 'day'];
+        this.atmosphere = this.rng.pick(options.filter((a) => a !== this.atmosphere));
+        this.atmoTimer = this.rng.range(35, 55);
+      }
+      const notice = this.world.update(dt, {
+        speed: this.speed, baseSpeed: base, nitro: this.nitroActive,
+        jammer: this.perks.has('jammer'), rng: this.rng, traffic: this.traffic, density: this.density(),
+      });
+      if (notice.started) this.events.eventStart?.(notice.started);
+      if (notice.ended) this.events.eventEnd?.(notice.ended);
+      if (notice.caught) {
+        this.economy.sessionVolts = Math.floor(this.economy.sessionVolts * 0.8);
+        this.events.chaseCaught?.();
+      }
+      if (notice.escaped) {
+        this.economy.score += 500 * this.economy.comboMul;
+        this.events.chaseEscaped?.();
+      }
+      if (notice.rivalPassed) {
+        this.economy.score += 800 * this.economy.comboMul;
+        this.events.rivalPassed?.();
+      }
+    }
 
     const nitroDur = this.mods.nitroDuration * (this.perks.has('turboTank') ? 1.5 : 1);
     if (this.nitroActive) {
@@ -141,10 +205,9 @@ export class Game {
         this.nitro = 0;
         this.events.nitroEnd?.();
       }
-    } else {
+    } else if (!this.retro) {
       if (ev.drafting) this.nitro = Math.min(1, this.nitro + BAL.nitro.chargeRate * this.mods.chargeMul * dt);
-      const want = this.nitroReq || this.nitro >= 1;
-      if (want && this.nitro >= BAL.nitro.minManual) {
+      if (this.nitroReq && this.nitro >= BAL.nitro.minManual) {
         this.nitroActive = true;
         this.nitroT = nitroDur * this.nitro;
         this.events.nitroStart?.();
@@ -152,19 +215,23 @@ export class Game {
     }
     this.nitroReq = false;
 
-    const scoreMul = (this.perks.has('overclock') ? 1.25 : 1) * (this.night && this.perks.has('nightRacer') ? 2 : 1);
+    const night = this.atmosphere === 'night';
+    const scoreMul =
+      (this.perks.has('overclock') ? 1.25 : 1) *
+      (night && this.perks.has('nightRacer') ? 2 : 1) *
+      (this.world.golden ? 2 : 1);
     this.economy.addDistance(this.speed * dt * scoreMul, this.nitroActive);
     for (let i = 0; i < ev.nearMisses; i++) {
-      this.economy.nearMiss();
+      if (!this.retro) this.economy.nearMiss();
+      else this.economy.score += BAL.nearMiss.score;
       this.events.nearMiss?.(this.playerX);
     }
     for (let i = 0; i < ev.overtakes; i++) {
-      if (this.perks.has('magnet')) {
+      if (this.retro) this.economy.score += BAL.overtake.score;
+      else if (this.perks.has('magnet')) {
         this.economy.nearMiss();
         this.economy.score += BAL.nearMiss.score * 2 * this.economy.comboMul;
-      } else {
-        this.economy.overtake();
-      }
+      } else this.economy.overtake();
       this.events.overtake?.();
     }
     this.runStats.nearMisses += ev.nearMisses + (this.perks.has('magnet') ? ev.overtakes : 0);
@@ -174,6 +241,10 @@ export class Game {
     this.runStats.maxCombo = Math.max(this.runStats.maxCombo, this.economy.comboMul);
 
     if (ev.crashed && this.invulnT <= 0) {
+      if (this.retro) {
+        this.crash();
+        return;
+      }
       const car = this.traffic.cars.find(
         (c) => Math.abs(c.z) < (c.l + BAL.player.length) / 2 && Math.abs(c.x - this.playerX) < (c.w + BAL.player.width) / 2,
       );
@@ -201,13 +272,16 @@ export class Game {
         return;
       }
     }
-    this.cpTimer += dt;
-    if (this.cpTimer >= BAL.checkpoint.interval) this.openCheckpoint();
+    if (!this.retro) {
+      this.cpTimer += dt;
+      if (this.cpTimer >= BAL.checkpoint.interval) this.openCheckpoint();
+    }
   }
 
   openCheckpoint(): void {
     if (this.phase !== 'running') return;
-    this.lastCpVolts = this.economy.convertCheckpoint(BAL.presets[this.preset].voltRate * this.mods.voltMul);
+    const dailyMul = this.isDaily ? BAL.daily.voltMul : 1;
+    this.lastCpVolts = this.economy.convertCheckpoint(BAL.presets[this.preset].voltRate * this.mods.voltMul * dailyMul);
     if (this.perks.has('pitstop')) this.shield = true;
     this.phase = 'checkpoint';
     this.events.checkpoint?.();
@@ -248,7 +322,7 @@ export class Game {
   crash(): void {
     if (this.phase !== 'running') return;
     const total = this.economy.sessionVolts;
-    const kept = this.perks.has('insurance') ? Math.floor(total / 2) : 0;
+    const kept = !this.retro && this.perks.has('insurance') ? Math.floor(total / 2) : 0;
     const burned = total - kept;
     this.economy.burn();
     if (kept > 0) this.save.garageVolts += kept;
@@ -274,7 +348,7 @@ export class Game {
 
   private finalize(banked: number, burned: number, won: boolean): void {
     const score = Math.floor(this.economy.score);
-    const key = this.isDaily ? 'daily' : this.preset;
+    const key = this.retro ? 'retro' : this.isDaily ? 'daily' : this.preset;
     const prev = this.save.best[key] ?? 0;
     const isBest = score > prev;
     if (isBest) this.save.best[key] = score;
@@ -303,7 +377,7 @@ export class Game {
       banked,
       burned,
       isBest,
-      preset: this.isDaily ? 'ДЕЙЛИ' : BAL.presets[this.preset].label,
+      preset: this.retro ? 'РЕТРО 1999' : this.isDaily ? 'ДЕЙЛИ' : BAL.presets[this.preset].label,
       won,
     };
     this.backend.save(this.save);
@@ -312,4 +386,10 @@ export class Game {
   get speedKmh(): number {
     return Math.round(this.speed * 3.6);
   }
+
+  get night(): boolean {
+    return this.atmosphere === 'night';
+  }
 }
+
+export type { EventId };
