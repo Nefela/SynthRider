@@ -34,7 +34,7 @@ if [ ! -d android ]; then
   npx cap add android
 fi
 sed -i 's/minSdkVersion = 23/minSdkVersion = 26/' android/variables.gradle
-sed -i 's/versionCode 1/versionCode 3/; s/versionName "1.0"/versionName "0.2.1"/' android/app/build.gradle
+sed -i 's/versionCode 1/versionCode 4/; s/versionName "1.0"/versionName "0.3.0"/' android/app/build.gradle
 echo "sdk.dir=$ROOT/.toolchain/android-sdk" > android/local.properties
 chmod +x android/gradlew
 
