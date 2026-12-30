@@ -123,10 +123,11 @@ const postBank = await page.evaluate(() => ({
   banked: window.__game.game.result.banked,
   garage: window.__game.game.save.garageVolts,
   won: window.__game.game.result.won,
+  questGained: window.__game.game.questFlash ? window.__game.game.questFlash.gained : 0,
 }));
 check('bank -> results won', postBank.phase === 'results' && postBank.won === true);
-check('volts banked to garage', postBank.garage === preBank.garage + preBank.volts && postBank.banked === preBank.volts,
-  `garage ${preBank.garage} -> ${postBank.garage}, banked ${postBank.banked}`);
+check('volts banked to garage', postBank.garage === preBank.garage + preBank.volts + postBank.questGained && postBank.banked === preBank.volts,
+  `garage ${preBank.garage} -> ${postBank.garage}, banked ${postBank.banked}, quest+${postBank.questGained}`);
 await page.screenshot({ path: SHOTS + '07-results-bank.png' });
 
 await page.click('#btn-retry');
