@@ -18,10 +18,11 @@
     <div id="hud-combo" class="hidden">×1</div>
     <div id="hud-volts">⚡ 0</div>
   </div>
+  <div id="hud-event" class="hidden"></div>
   <button id="btn-pause" aria-label="pause">II</button>
   <div class="hud-bottom">
     <div id="hud-speed">0 км/ч</div>
-    <div id="nitro-wrap"><div id="nitro-fill"></div><span id="nitro-label">NITRO</span></div>
+    <button id="btn-nitro" aria-label="nitro"><div id="nitro-fill"></div><span id="nitro-label">NITRO</span></button>
     <div id="hud-dist">0 м</div>
   </div>
 </div>
@@ -30,6 +31,7 @@
   <h1 class="logo">SYNTH<span>RIDER</span></h1>
   <p class="tagline">neon traffic racer</p>
   <p class="tap-hint">ТАПНИ, ЧТОБЫ НАЧАТЬ</p>
+  <p class="version" id="boot-version"></p>
 </div>
 
 <div id="menu" class="screen hidden">
@@ -49,9 +51,12 @@
     <button id="btn-garage" class="nav">ГАРАЖ</button>
     <button id="btn-quests" class="nav">ЗАДАНИЯ</button>
     <button id="btn-daily" class="nav">ДЕЙЛИ</button>
+    <button id="btn-retro" class="nav retro">РЕТРО 1999</button>
+    <button id="btn-settings" class="nav">НАСТРОЙКИ</button>
   </div>
   <button id="btn-start" class="big">ПОЕХАЛИ</button>
-  <p class="hint">удерживай край экрана — плавное смещение · свайп — вести машину · двойной тап — нитро</p>
+  <p class="hint">удерживай край экрана — плавное смещение · свайп — вести машину · кнопка NITRO — буст</p>
+  <p class="version" id="menu-version"></p>
 </div>
 
 <div id="garage" class="screen hidden">
@@ -68,6 +73,21 @@
   <p class="hint">награда зачисляется сразу · реролл за вольты (цена растёт ×2 за день)</p>
   <div id="quests-list"></div>
   <button id="btn-quests-back" class="big ghost">НАЗАД</button>
+</div>
+
+<div id="settings" class="screen hidden">
+  <h2 class="screen-title">НАСТРОЙКИ</h2>
+  <p class="hint">тюнинг сложности и экономики · сохраняется автоматически</p>
+  <div id="settings-list"></div>
+  <button id="btn-settings-reset" class="big ghost">СБРОСИТЬ К ДЕФОЛТУ</button>
+  <button id="btn-settings-back" class="big">НАЗАД</button>
+</div>
+
+<div id="daily" class="screen hidden">
+  <h2 class="screen-title">ЗАЕЗД ДНЯ</h2>
+  <div id="daily-info"></div>
+  <button id="btn-daily-start" class="big risk">СТАРТ ДЕЙЛИ</button>
+  <button id="btn-daily-back" class="big ghost">НАЗАД</button>
 </div>
 
 <div id="perk" class="screen hidden">
