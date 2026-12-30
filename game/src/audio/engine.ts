@@ -35,6 +35,7 @@ export class AudioEngine {
   private muffle = 0;
   private musicVol = 0.8;
   private sfxVol = 0.9;
+  private engineVol = 0.7;
   stepCount = 0;
 
   get ready(): boolean {
@@ -125,9 +126,10 @@ export class AudioEngine {
     this.muffle = clamp01(v);
   }
 
-  setVolumes(music: number, sfx: number): void {
+  setVolumes(music: number, sfx: number, engine: number): void {
     this.musicVol = music;
     this.sfxVol = sfx;
+    this.engineVol = engine;
     if (this.ctx) this.sfxGain.gain.setTargetAtTime(sfx, this.ctx.currentTime, 0.05);
   }
 
@@ -344,7 +346,7 @@ export class AudioEngine {
     filter.connect(this.engineGain);
     this.engineOsc.start();
     this.engineSub.start();
-    this.engineGain.gain.setTargetAtTime(0.05, ctx.currentTime, 0.15);
+    this.engineGain.gain.setTargetAtTime(0.05 * this.engineVol, ctx.currentTime, 0.15);
   }
 
   engineUpdate(norm: number, nitro: boolean): void {
@@ -353,7 +355,7 @@ export class AudioEngine {
     const f = 42 + norm * 95 + (nitro ? 25 : 0);
     this.engineOsc.frequency.setTargetAtTime(f, ctx.currentTime, 0.08);
     this.engineSub.frequency.setTargetAtTime(f / 2, ctx.currentTime, 0.08);
-    this.engineGain.gain.setTargetAtTime(0.035 + norm * 0.05 + (nitro ? 0.03 : 0), ctx.currentTime, 0.1);
+    this.engineGain.gain.setTargetAtTime((0.035 + norm * 0.05 + (nitro ? 0.03 : 0)) * this.engineVol, ctx.currentTime, 0.1);
   }
 
   engineStop(): void {
