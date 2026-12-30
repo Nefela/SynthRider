@@ -2,6 +2,7 @@ export type ControlMode = 'joystick' | 'taps';
 
 export interface InputState {
   axis: number;
+  brake: boolean;
   nitroReq: boolean;
   joyActive: boolean;
   anchorX: number;
@@ -13,7 +14,7 @@ export interface InputState {
 const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
 
 export class Input {
-  state: InputState = { axis: 0, nitroReq: false, joyActive: false, anchorX: 0, anchorY: 0, curX: 0, curY: 0 };
+  state: InputState = { axis: 0, brake: false, nitroReq: false, joyActive: false, anchorX: 0, anchorY: 0, curX: 0, curY: 0 };
   mode: ControlMode = 'joystick';
   readonly radius = 70;
   private el: HTMLElement;
