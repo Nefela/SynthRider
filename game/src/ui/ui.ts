@@ -29,7 +29,7 @@ const EVENT_NAMES: Record<string, string> = {
 
 export class UI {
   str = STR.ru;
-  private screens = ['boot', 'menu', 'checkpoint', 'perk', 'results', 'pause', 'garage', 'quests', 'settings', 'daily'];
+  private screens = ['boot', 'menu', 'checkpoint', 'perk', 'results', 'pause', 'garage', 'quests', 'settings', 'daily', 'retro', 'help'];
   private hud = $('hud');
 
   show(id: string | null): void {
@@ -54,6 +54,9 @@ export class UI {
     volts.classList.toggle('risk', g.economy.sessionVolts > 0);
     $('hud-speed').textContent = this.str.kmh(g.speedKmh);
     $('hud-dist').textContent = this.str.meters(Math.floor(g.distance));
+    $('hud-speed').style.display = g.retro ? 'none' : '';
+    $('hud-dist').style.display = g.retro ? 'none' : '';
+    $('cpbar').style.display = g.retro ? 'none' : '';
     $('nitro-fill').style.width = `${Math.round(g.nitro * 100)}%`;
     $('btn-nitro').style.display = g.retro ? 'none' : '';
     $('btn-nitro').classList.toggle('active', g.nitroActive);
@@ -88,6 +91,34 @@ export class UI {
       `<div class="set-row"><label>Вибрация</label><button class="toggle${save.settings.haptics ? ' on' : ''}" data-set="haptics">${save.settings.haptics ? 'ВКЛ' : 'ВЫКЛ'}</button></div>`;
     $('settings-list').innerHTML = rows + vols;
     this.show('settings');
+  }
+
+  showRetro(save: SaveData): void {
+    for (const b of document.querySelectorAll<HTMLButtonElement>('#retro-lanes .preset')) {
+      b.classList.toggle('selected', Number(b.dataset.lanes) === (save.settings.retroLanes ?? 3));
+    }
+    this.show('retro');
+  }
+
+  showHelp(): void {
+    const rows: [string, string][] = [
+      ['🎮 Управление', 'Удерживай левый/правый край — плавное смещение. Свайп — вести машину. Кнопка NITRO — буст (копится за езду впритирку за машиной).'],
+      ['⚡ Вольты и чекпоинт', 'Каждые ~60 сек чекпоинт: «Забрать и выйти» — вольты в гараж; «Ехать дальше» — перк, но все незачисленные вольты под риском. Авария — они сгорают.'],
+      ['🚓 Погоня', 'Полиция сзади. Газуй (скорость выше базовой или нитро), чтобы оторваться: побег = бонус. Медленно едешь — догонит и оштрафует (−20% вольтов заезда).'],
+      ['🚑 Кортеж — уступи', 'Колонна скорых в ОДНОЙ полосе. Перестройтесь в свободную полосу и пропустите их мимо себя без столкновения — бонус за уступ.'],
+      ['🏁 Соперник', 'Золотая машина чуть быстрее вас. Обгоните её — крупный бонус.'],
+      ['🌧 Ливень', 'Скользкая дорога: смещение вязнет, машину ведёт. Перк «Дождевик» отменяет скольжение.'],
+      ['🌫 Туман', 'Видимость резко падает — смотрите на радар/полосы заранее.'],
+      ['🚇 Тоннель', 'Темнота и глухой звук; свет фар. На выходе музыка снова открытая.'],
+      ['🚧 Ремонт', 'Конусы перекрывают полосу — объезжайте по свободной.'],
+      ['✨ Золотой час', '30 секунд двойных очков — жмите нитро и собирайте near-miss.'],
+      ['🧱 Кирпичная стена', 'Ряд машин с одним просветом (оммаж Brick Game) — успейте в просвет.'],
+      ['🕹 Ретро 1999', 'Отдельный режим: сетка квадратиков, 2 или 3 полосы, рывковое движение вниз на клетку. ДТП = квадратик врага попал на квадратик игрока. За стены выехать нельзя.'],
+    ];
+    $('help-list').innerHTML = rows
+      .map(([t, d]) => `<div class="help-row"><b>${t}</b><small>${d}</small></div>`)
+      .join('');
+    this.show('help');
   }
 
   showDaily(save: SaveData): void {
