@@ -7,6 +7,7 @@ import { computeMods, type Mods } from '../garage/garage';
 import { rollChoices, type PerkId } from '../perks/perks';
 import { applyRun, fillQuests, refillDone } from '../quests/quests';
 import { EventSystem, type EventId } from '../events/events';
+import { RetroGame } from '../retro/retro';
 import type { GameEvents, Phase, RunResult } from './types';
 
 export interface RunStats {
@@ -56,6 +57,7 @@ export class Game {
   slowmoT = 0;
   isDaily = false;
   retro = false;
+  retroState: RetroGame | null = null;
   atmosphere: Atmosphere = 'sunset';
   private atmoTimer = 40;
   private laneIndex = 1;
@@ -79,6 +81,7 @@ export class Game {
     this.preset = preset;
     this.isDaily = daily;
     this.retro = retro;
+    this.retroState = retro ? new RetroGame(this.save.settings.retroLanes ?? 3) : null;
     this.rng = new Rng(daily ? dailySeed() : (Math.random() * 0x7fffffff) | 0);
     this.traffic = new Traffic(this.rng);
     this.traffic.prime();
@@ -121,13 +124,28 @@ export class Game {
   }
 
   update(dt: number): void {
-    if (this.phase === 'running') this.sim(dt);
-    else if (this.phase === 'crashing') {
+    if (this.phase === 'running') {
+      if (this.retro) this.retroSim(dt);
+      else this.sim(dt);
+    } else if (this.phase === 'crashing') {
       this.crashT += dt;
       if (this.crashT >= BAL.crash.duration) this.phase = 'results';
     }
     if (this.invulnT > 0) this.invulnT -= dt;
     if (this.slowmoT > 0) this.slowmoT -= dt;
+  }
+
+  private retroSim(dt: number): void {
+    const r = this.retroState!;
+    if (this.input.steer !== 0 && this.input.steer !== this.lastSteer) r.move(this.input.steer);
+    this.lastSteer = this.input.steer;
+    this.time += dt;
+    this.speed = BAL.speed.base;
+    this.distance += this.speed * dt;
+    const res = r.update(dt);
+    this.economy.score += res.gained;
+    this.runStats.distance = this.distance;
+    if (res.crashed) this.crash();
   }
 
   private density(): number {
@@ -191,6 +209,10 @@ export class Game {
       }
       if (notice.rivalPassed) {
         this.economy.score += 800 * this.economy.comboMul;
+        this.events.rivalPassed?.();
+      }
+      if (notice.ended === 'convoy') {
+        this.economy.score += 300 * this.economy.comboMul;
         this.events.rivalPassed?.();
       }
     }
