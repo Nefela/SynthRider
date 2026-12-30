@@ -33,6 +33,8 @@ check('audio signal present', a1.level > 0.001, `level=${a1.level.toFixed(4)}`);
 await page.screenshot({ path: SHOTS + '02-menu.png' });
 
 await page.click('#btn-start');
+const early = await page.evaluate(() => window.__game.game.traffic.cars.length);
+check('traffic present from start', early >= 3, `cars=${early}`);
 await page.waitForTimeout(2500);
 const s1 = await page.evaluate(() => ({
   phase: window.__game.game.phase,
@@ -119,9 +121,10 @@ await page.screenshot({ path: SHOTS + '07-results-bank.png' });
 await page.click('#btn-retry');
 await page.waitForTimeout(500);
 await page.evaluate(() => { window.__game.game.nitro = 1; });
-await page.waitForTimeout(400);
+await page.click('#btn-nitro');
+await page.waitForTimeout(200);
 const nitro = await page.evaluate(() => window.__game.game.nitroActive);
-check('nitro auto-fires when full', nitro === true);
+check('nitro fires via button only', nitro === true);
 await page.screenshot({ path: SHOTS + '08-nitro.png' });
 
 await page.evaluate(() => {
@@ -183,10 +186,45 @@ const ins = await page.evaluate(() => ({ banked: window.__game.game.result.banke
 check('insurance keeps half on crash', ins.banked === Math.floor(insured.volts / 2) && ins.burned === insured.volts - ins.banked, JSON.stringify({ insured, ins }));
 await page.click('#btn-menu');
 await page.click('#btn-daily');
+await page.waitForTimeout(150);
+check('daily screen shows rules', await page.isVisible('#daily'));
+const dailyInfo = await page.evaluate(() => document.getElementById('daily-info').textContent);
+check('daily has x2 bonus', dailyInfo.includes('×2'), dailyInfo.slice(0, 60));
+await page.screenshot({ path: SHOTS + '13-daily.png' });
+await page.click('#btn-daily-start');
 await page.waitForTimeout(400);
 check('daily run starts', await page.evaluate(() => window.__game.game.isDaily && window.__game.game.phase === 'running'));
 await page.evaluate(() => window.__game.game.quit());
 await page.waitForTimeout(200);
+
+await page.click('#btn-settings');
+await page.waitForTimeout(150);
+check('settings screen opens', await page.isVisible('#settings'));
+await page.evaluate(() => {
+  const el = document.querySelector('input[data-tune="checkpointInterval"]');
+  el.value = '45';
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+});
+const tuned = await page.evaluate(() => window.__game.game.save.settings.tuning.checkpointInterval);
+check('tuning changes and persists', tuned === 45, `interval=${tuned}`);
+await page.screenshot({ path: SHOTS + '14-settings.png' });
+await page.click('#btn-settings-reset');
+const reset = await page.evaluate(() => window.__game.game.save.settings.tuning.checkpointInterval);
+check('tuning reset works', reset === 60, `interval=${reset}`);
+await page.click('#btn-settings-back');
+
+await page.click('#btn-retro');
+await page.waitForTimeout(400);
+check('retro mode runs', await page.evaluate(() => window.__game.game.retro && window.__game.game.phase === 'running'));
+await page.screenshot({ path: SHOTS + '15-retro.png' });
+await page.evaluate(() => window.__game.forceCrash());
+await page.waitForTimeout(1800);
+const retroRes = await page.evaluate(() => window.__game.game.result.preset);
+check('retro results labeled', retroRes.includes('РЕТРО'), retroRes);
+await page.click('#btn-menu');
+
+const ver = await page.evaluate(() => document.getElementById('menu-version').textContent);
+check('version displayed', ver.includes('0.2'), ver);
 
 await page.setViewportSize({ width: 844, height: 390 });
 await page.waitForTimeout(600);
