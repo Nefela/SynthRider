@@ -15,6 +15,12 @@ const SPRITE: [number, number][] = [
 ];
 export const RETRO_SPRITE_H = 4;
 
+export interface RetroTuning {
+  scoreStep: number;
+  speedGain: number;
+  wallGain: number;
+}
+
 export class RetroGame {
   lanes: number;
   rows = 24;
@@ -26,14 +32,24 @@ export class RetroGame {
   ticks = 0;
   wallOffset = 0;
   private tickAcc = 0;
-  private tickMs = 280;
   private spawnTick = 0;
+  private tune: RetroTuning;
+  private wallRowsPerSec = 2.2;
 
-  constructor(lanes: number) {
+  constructor(lanes: number, tune: RetroTuning = { scoreStep: 100, speedGain: 0.05, wallGain: 0.02 }) {
     this.lanes = lanes === 2 ? 2 : 3;
     this.innerCols = this.lanes * 3;
     this.playerLane = Math.floor(this.lanes / 2);
     this.playerRow = this.rows - RETRO_SPRITE_H - 1;
+    this.tune = tune;
+  }
+
+  private steps(): number {
+    return Math.floor(this.score / Math.max(10, this.tune.scoreStep));
+  }
+
+  private tickMs(): number {
+    return Math.max(90, 280 / (1 + this.steps() * this.tune.speedGain));
   }
 
   static cells(lane: number, row: number): [number, number][] {
@@ -45,14 +61,15 @@ export class RetroGame {
   }
 
   update(dt: number): { crashed: boolean; gained: number } {
+    this.wallOffset += dt * this.wallRowsPerSec * (1 + this.steps() * this.tune.wallGain);
     this.tickAcc += dt * 1000;
     let gained = 0;
     let crashed = false;
     let guard = 0;
-    while (this.tickAcc >= this.tickMs && guard++ < 8) {
-      this.tickAcc -= this.tickMs;
+    const tickMs = this.tickMs();
+    while (this.tickAcc >= tickMs && guard++ < 8) {
+      this.tickAcc -= tickMs;
       this.ticks++;
-      this.wallOffset += 0.6;
       for (const e of this.enemies) e.row++;
       this.enemies = this.enemies.filter((e) => {
         if (e.row > this.rows) {
@@ -67,7 +84,6 @@ export class RetroGame {
         this.spawnTick = 0;
         this.spawn();
       }
-      this.tickMs = Math.max(150, 280 - this.ticks * 0.15);
       const pc = RetroGame.cells(this.playerLane, this.playerRow);
       for (const e of this.enemies) {
         const ec = RetroGame.cells(e.lane, e.row);

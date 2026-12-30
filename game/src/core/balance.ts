@@ -82,6 +82,9 @@ export interface Tuning {
   comboDecay: number;
   eventRateMul: number;
   eventStrengthMul: number;
+  retroScoreStep: number;
+  retroSpeedGain: number;
+  retroWallGain: number;
 }
 
 export function defaultTuning(): Tuning {
@@ -98,6 +101,9 @@ export function defaultTuning(): Tuning {
     comboDecay: 6,
     eventRateMul: 1,
     eventStrengthMul: 1,
+    retroScoreStep: 100,
+    retroSpeedGain: 0.05,
+    retroWallGain: 0.02,
   };
 }
 
