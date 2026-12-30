@@ -63,8 +63,39 @@ export class Renderer {
       const p = this.project(c.x, c.z, horizon);
       drawCar(ctx, p.sx, p.sy, p.scale * c.w * (w / 2), c.type, c.hue, false, c.blink, c.l / c.w);
     }
+    const cos = g.save.cosmetics;
     const pp = this.project(g.playerX, 0, horizon);
-    drawCar(ctx, pp.sx, pp.sy, pp.scale * BAL.player.width * (w / 2), 'sedan', 185, true, g.time, BAL.player.length / BAL.player.width);
+    const ppw = pp.scale * BAL.player.width * (w / 2);
+    if (cos.trail > 0 && g.phase === 'running') {
+      const tl = g.distance % 12;
+      ctx.strokeStyle = `hsla(${cos.hue},100%,60%,0.5)`;
+      ctx.lineWidth = Math.max(1.5, ppw * 0.06);
+      ctx.shadowColor = `hsl(${cos.hue},100%,60%)`;
+      ctx.shadowBlur = 8;
+      const offsets = cos.trail === 2 ? [-0.36, -0.2, 0.2, 0.36] : [-0.3, 0.3];
+      for (const o of offsets) {
+        ctx.beginPath();
+        ctx.moveTo(pp.sx + ppw * o, pp.sy);
+        ctx.lineTo(pp.sx + ppw * o * 1.25, pp.sy + 50 + tl);
+        ctx.stroke();
+      }
+      ctx.shadowBlur = 0;
+    }
+    drawCar(ctx, pp.sx, pp.sy, ppw, 'sedan', cos.hue, true, g.time, BAL.player.length / BAL.player.width, cos.underglow);
+
+    if (g.perks.has('wideView')) {
+      for (const c of g.traffic.cars) {
+        if (c.z < 140) continue;
+        const mx = w / 2 + (c.x / BAL.roadHalf) * w * 0.28;
+        ctx.fillStyle = `hsla(${c.hue},100%,65%,0.8)`;
+        ctx.beginPath();
+        ctx.moveTo(mx - 5, horizon - 26);
+        ctx.lineTo(mx + 5, horizon - 26);
+        ctx.lineTo(mx, horizon - 18);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
 
     if (g.nitroActive) this.drawSpeedlines();
     fx.draw(ctx, w, h);
