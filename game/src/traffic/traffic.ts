@@ -7,7 +7,7 @@ const laneX = (lane: number): number => (lane - 1) * BAL.laneWidth;
 export class Traffic {
   cars: TrafficCar[] = [];
   private nextId = 1;
-  private waveAccum = 30;
+  private waveAccum = 20;
   private rng: Rng;
 
   constructor(rng: Rng) {
@@ -16,13 +16,22 @@ export class Traffic {
 
   reset(): void {
     this.cars = [];
-    this.waveAccum = 30;
+    this.waveAccum = 20;
+  }
+
+  prime(): void {
+    const lanes = [0, 1, 2].sort(() => this.rng.next() - 0.5);
+    BAL.pacing.primeZ.forEach((z, i) => {
+      this.cars.push(this.makeCar('sedan', lanes[i % 3], z));
+    });
   }
 
   update(dt: number, playerSpeed: number, playerX: number, density: number, gapMul = 1): TrafficEvents {
     const ev: TrafficEvents = { crashed: false, nearMisses: 0, overtakes: 0, drafting: false };
     const P = BAL.player;
     const T = BAL.traffic;
+    const lf = BAL.collision.lengthFactor;
+    const wf = BAL.collision.widthFactor;
 
     for (const c of this.cars) {
       c.z -= (playerSpeed - c.speed) * dt;
@@ -41,15 +50,15 @@ export class Traffic {
         const step = T.changerRate * dt;
         c.x = Math.abs(d) <= step ? c.targetX : c.x + Math.sign(d) * step;
       }
-      if (!c.passed && c.z + c.l / 2 < -P.length / 2) {
+      if (!c.passed && c.z + (c.l * lf) / 2 < -(P.length * lf) / 2) {
         c.passed = true;
         const gap = Math.abs(c.x - playerX) - (c.w + P.width) / 2;
         if (gap < BAL.nearMiss.gap * gapMul) ev.nearMisses++;
         else ev.overtakes++;
       }
       if (
-        Math.abs(c.z) < (c.l + P.length) / 2 &&
-        Math.abs(c.x - playerX) < (c.w + P.width) / 2
+        Math.abs(c.z) < (c.l * lf + P.length * lf) / 2 &&
+        Math.abs(c.x - playerX) < (c.w * wf + P.width * wf) / 2
       ) {
         ev.crashed = true;
       }
@@ -66,7 +75,7 @@ export class Traffic {
     this.waveAccum -= playerSpeed * dt;
     if (this.waveAccum <= 0) {
       this.spawnWave(density);
-      this.waveAccum = (T.waveGapBase + playerSpeed * T.waveGapSpeed) / density;
+      this.waveAccum = (T.waveGapBase + playerSpeed * T.waveGapSpeed) / Math.max(0.3, density);
     }
     return ev;
   }
@@ -83,14 +92,43 @@ export class Traffic {
     const freeLane = this.rng.int(BAL.lanes);
     const isWall = this.rng.chance(T.wallChance * density);
     const others = [0, 1, 2].filter((l) => l !== freeLane);
-    const occupy = isWall ? others : this.rng.chance(0.35 * density) ? others : [this.rng.pick(others)];
+    const twoProb = Math.min(0.6, 0.35 * density);
+    const occupy = isWall ? others : this.rng.chance(twoProb) ? others : [this.rng.pick(others)];
 
     for (const lane of occupy) {
       if (!this.laneClear(lane, z, 26)) continue;
-      const type: CarType = isWall
-        ? 'brick'
-        : this.rollType();
+      const type: CarType = isWall ? 'brick' : this.rollType();
       this.cars.push(this.makeCar(type, lane, z + this.rng.range(-4, 4)));
+    }
+  }
+
+  forceWall(): void {
+    const z = BAL.traffic.spawnZ;
+    const free = this.rng.int(BAL.lanes);
+    for (const lane of [0, 1, 2]) {
+      if (lane === free || !this.laneClear(lane, z, 26)) continue;
+      this.cars.push(this.makeCar('brick', lane, z));
+    }
+  }
+
+  spawnCones(lane: number): void {
+    const z = BAL.traffic.spawnZ;
+    for (let i = 0; i < 5; i++) {
+      this.cars.push(this.makeCar('cone', lane, z + i * 6));
+    }
+  }
+
+  spawnRival(playerSpeed: number): void {
+    const c = this.makeCar('rival', this.rng.int(BAL.lanes), 60);
+    c.speed = playerSpeed + 1.5;
+    this.cars.push(c);
+  }
+
+  spawnConvoy(): void {
+    const lane = this.rng.int(BAL.lanes);
+    const z = BAL.traffic.spawnZ;
+    for (let i = 0; i < 3; i++) {
+      this.cars.push(this.makeCar('emergency', lane, z + i * 12));
     }
   }
 
@@ -110,11 +148,15 @@ export class Traffic {
       changer: [1.9, 4.3],
       emergency: [2.0, 4.8],
       brick: [2.6, 4.6],
+      cone: [1.0, 1.2],
+      rival: [1.9, 4.3],
     };
     const speed =
       type === 'truck' ? this.rng.range(T.truckSpeed[0], T.truckSpeed[1])
       : type === 'emergency' ? this.rng.range(T.emergencySpeed[0], T.emergencySpeed[1])
       : type === 'brick' ? T.brickSpeed
+      : type === 'cone' ? 0
+      : type === 'rival' ? 24
       : this.rng.range(T.speeds[0], T.speeds[1]);
     const x = laneX(lane);
     return {
@@ -126,7 +168,7 @@ export class Traffic {
       changed: false,
       blink: this.rng.range(0, 1),
       passed: false,
-      hue: this.rng.pick([280, 320, 200, 260, 180, 340]),
+      hue: type === 'rival' ? 55 : this.rng.pick([280, 320, 200, 260, 180, 340]),
     };
   }
 }
