@@ -16,7 +16,7 @@ export const BAL = {
     scoreMul: 3,
     minManual: 0.25,
   },
-  nearMiss: { gap: 0.95, score: 100 },
+  nearMiss: { gap: 0.95, score: 100, slowmo: 0.12 },
   overtake: { score: 15 },
   combo: { tiers: [0, 3, 6, 10, 15], muls: [1, 2, 3, 5, 8], decayTime: 6, decayStep: 3 },
   checkpoint: { interval: 60, scorePerVolt: 100 },

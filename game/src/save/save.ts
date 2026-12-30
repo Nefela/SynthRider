@@ -9,18 +9,22 @@ export interface QuestState {
   done: boolean;
 }
 
+export interface GhostSample { d: number; x: number }
+export interface GhostRun { preset: string; score: number; samples: GhostSample[] }
+
 export interface SaveData {
   v: 2;
   garageVolts: number;
   best: Record<string, number>;
   totalRuns: number;
-  settings: { music: number; sfx: number; haptics: boolean; lang: 'ru' | 'en'; tuning: Tuning; retroLanes: number };
+  settings: { music: number; sfx: number; engine: number; haptics: boolean; lang: 'ru' | 'en'; tuning: Tuning; retroLanes: number; controlMode: 'joystick' | 'taps' };
   upgrades: Record<UpgradeId, number>;
   cosmetics: { hue: number; underglow: boolean; trail: number; plate: string; retroSkin: boolean };
   quests: QuestState[];
   rerolls: { date: string; counts: number[] };
   daily: { date: string; best: number };
   stats: { nearMisses: number; distance: number; nitroTime: number; maxCombo: number; banked: number };
+  ghost: GhostRun | null;
 }
 
 export interface SaveBackend {
@@ -39,13 +43,14 @@ export function defaultSave(): SaveData {
     garageVolts: 0,
     best: {},
     totalRuns: 0,
-    settings: { music: 0.8, sfx: 0.9, haptics: true, lang: 'ru', tuning: defaultTuning(), retroLanes: 3 },
+    settings: { music: 0.8, sfx: 0.9, engine: 0.7, haptics: true, lang: 'ru', tuning: defaultTuning(), retroLanes: 3, controlMode: 'joystick' },
     upgrades: { handling: 0, nitro: 0, shield: 0, slipstream: 0, contracts: 0 },
-    cosmetics: { hue: 185, underglow: true, trail: 1, plate: 'SYNTH', retroSkin: false },
+    cosmetics: { hue: 185, underglow: true, trail: 1, plate: 'НЕОН', retroSkin: false },
     quests: [],
     rerolls: { date: today(), counts: [0, 0, 0] },
     daily: { date: today(), best: 0 },
     stats: { nearMisses: 0, distance: 0, nitroTime: 0, maxCombo: 0, banked: 0 },
+    ghost: null,
   };
 }
 
@@ -69,6 +74,7 @@ export class LocalSave implements SaveBackend {
         quests: d.quests ?? [],
         rerolls: d.rerolls?.date === today() ? d.rerolls : def.rerolls,
         daily: d.daily?.date === today() ? d.daily : def.daily,
+        ghost: d.ghost ?? null,
       };
       return merged;
     } catch {
