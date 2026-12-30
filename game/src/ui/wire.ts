@@ -10,15 +10,26 @@ import { setHapticsEnabled } from '../native/haptics';
 
 const $ = (id: string): HTMLElement => document.getElementById(id)!;
 
-export interface WireDeps { game: Game; ui: UI; audio: AudioEngine; input: Input }
+export interface WireDeps {
+  game: Game;
+  ui: UI;
+  audio: AudioEngine;
+  input: Input;
+}
 
 export function wireMetaHandlers({ game, ui, audio, input }: WireDeps): void {
   $('btn-settings-reset').addEventListener('click', () => {
     const s = game.save.settings;
     s.tuning = defaultTuning();
-    s.music = 0.8; s.sfx = 0.9; s.engine = 0.7;
-    s.haptics = true; s.controlMode = 'joystick'; s.retroLanes = 3;
+    s.music = 0.8;
+    s.sfx = 0.9;
+    s.engine = 0.7;
+    s.haptics = true;
+    s.controlMode = 'joystick';
+    s.retroLanes = 3;
+    s.musicGenre = 'synthwave';
     s.eventsEnabled = defaultEventsEnabled();
+    audio.setGenre('synthwave');
     game.applySettings();
     input.mode = s.controlMode;
     audio.setVolumes(s.music, s.sfx, s.engine);
@@ -71,10 +82,13 @@ export function wireMetaHandlers({ game, ui, audio, input }: WireDeps): void {
     } else if (key === 'controlMode') {
       game.save.settings.controlMode = game.save.settings.controlMode === 'joystick' ? 'taps' : 'joystick';
       input.mode = game.save.settings.controlMode;
+    } else if (key === 'retroLanes') {
+      game.save.settings.retroLanes = (game.save.settings.retroLanes ?? 3) === 3 ? 2 : 3;
     }
     game.backend.save(game.save);
     ui.showSettings(game.save);
   });
+
   $('garage-upgrades').addEventListener('click', (e) => {
     const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('.buy');
     if (!btn) return;
@@ -117,7 +131,10 @@ export function wireMetaHandlers({ game, ui, audio, input }: WireDeps): void {
     const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('.reroll');
     if (!btn) return;
     const slot = Number(btn.dataset.slot);
-    if (rerollQuest(game.save, slot, game.rng)) { game.backend.save(game.save); audio.click(); }
+    if (rerollQuest(game.save, slot, game.rng)) {
+      game.backend.save(game.save);
+      audio.click();
+    }
     ui.showQuests(game.save);
   });
   $('perk-cards').addEventListener('click', (e) => {
