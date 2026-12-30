@@ -1,17 +1,16 @@
-import { BAL, defaultTuning, type PresetId } from './core/balance';
+import { BAL, type PresetId } from './core/balance';
 import { Game } from './core/game';
 import { Input } from './input/input';
 import { Renderer } from './render/renderer';
 import { Fx } from './render/fx';
 import { UI } from './ui/ui';
+import { wireMetaHandlers } from './ui/wire';
 import { AudioEngine } from './audio/engine';
 import type { GenreId } from './audio/genres';
 import { Capacitor } from '@capacitor/core';
 import { App } from '@capacitor/app';
 import { StatusBar } from '@capacitor/status-bar';
 import { haptic, setHapticsEnabled } from './native/haptics';
-import { rerollQuest } from './quests/quests';
-import type { PerkId } from './perks/perks';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const game = new Game();
@@ -105,8 +104,8 @@ function enterMenu(): void {
   ui.setHudVisible(false);
 }
 
-function startRun(p: PresetId, daily = false, retro = false): void {
-  game.startRun(p, daily, retro);
+function startRun(p: PresetId, daily = false, retro = false, ghost = false): void {
+  game.startRun(p, daily, retro, ghost);
   audio.setRetro(retro);
   audio.engineStart();
   ui.show(null);
@@ -124,7 +123,8 @@ function backgroundPause(): void {
 
 $('boot').addEventListener('pointerdown', () => {
   audio.unlock();
-  audio.setVolumes(game.save.settings.music, game.save.settings.sfx);
+  audio.setVolumes(game.save.settings.music, game.save.settings.sfx, game.save.settings.engine);
+  input.mode = game.save.settings.controlMode;
   setHapticsEnabled(game.save.settings.haptics);
   if (Capacitor.isNativePlatform()) void StatusBar.hide();
   enterMenu();
@@ -186,110 +186,20 @@ $('btn-daily').addEventListener('click', () => ui.showDaily(game.save));
 $('btn-daily-start').addEventListener('click', () => startRun('standard', true));
 $('btn-daily-back').addEventListener('click', () => enterMenu());
 $('btn-retro').addEventListener('click', () => ui.showRetro(game.save));
+$('btn-ghost').addEventListener('click', () => {
+  if (game.save.ghost) startRun(game.save.ghost.preset as PresetId, false, false, true);
+  else startRun(selectedPreset);
+});
 $('btn-retro-start').addEventListener('click', () => startRun('standard', false, true));
 $('btn-retro-back').addEventListener('click', () => enterMenu());
 $('btn-help').addEventListener('click', () => ui.showHelp());
 $('btn-help-back').addEventListener('click', () => enterMenu());
-for (const btn of document.querySelectorAll<HTMLButtonElement>('#retro-lanes .preset')) {
-  btn.addEventListener('click', () => {
-    game.save.settings.retroLanes = Number(btn.dataset.lanes);
-    game.backend.save(game.save);
-    audio.click();
-    ui.showRetro(game.save);
-  });
-}
 $('btn-settings').addEventListener('click', () => ui.showSettings(game.save));
 $('btn-settings-back').addEventListener('click', () => enterMenu());
 $('btn-garage-back').addEventListener('click', () => enterMenu());
 $('btn-quests-back').addEventListener('click', () => enterMenu());
 
-$('btn-settings-reset').addEventListener('click', () => {
-  game.save.settings.tuning = defaultTuning();
-  game.applySettings();
-  game.backend.save(game.save);
-  ui.showSettings(game.save);
-});
-$('settings-list').addEventListener('input', (e) => {
-  const t = e.target as HTMLInputElement;
-  const val = Number(t.value);
-  if (t.dataset.tune) {
-    (game.save.settings.tuning as unknown as Record<string, number>)[t.dataset.tune] = val;
-    game.applySettings();
-    const span = document.querySelector(`[data-val="${t.dataset.tune}"]`);
-    if (span) span.textContent = String(val);
-  } else if (t.dataset.vol) {
-    (game.save.settings as unknown as Record<string, number>)[t.dataset.vol] = val;
-    audio.setVolumes(game.save.settings.music, game.save.settings.sfx);
-    const span = document.querySelector(`[data-val="${t.dataset.vol}"]`);
-    if (span) span.textContent = String(val);
-  }
-  game.backend.save(game.save);
-});
-$('settings-list').addEventListener('click', (e) => {
-  const tg = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-set="haptics"]');
-  if (tg) {
-    game.save.settings.haptics = !game.save.settings.haptics;
-    setHapticsEnabled(game.save.settings.haptics);
-    game.backend.save(game.save);
-    ui.showSettings(game.save);
-  }
-});
-
-$('garage-upgrades').addEventListener('click', (e) => {
-  const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('.buy');
-  if (!btn) return;
-  const id = btn.dataset.up as keyof typeof game.save.upgrades;
-  const cost = Number(btn.dataset.cost);
-  if (game.save.garageVolts >= cost && game.save.upgrades[id] < BAL.upgrades.maxLevel) {
-    game.save.garageVolts -= cost;
-    game.save.upgrades[id]++;
-    game.backend.save(game.save);
-    audio.click();
-    ui.showGarage(game.save);
-  }
-});
-$('garage-cosmetics').addEventListener('click', (e) => {
-  const t = e.target as HTMLElement;
-  const sw = t.closest<HTMLButtonElement>('.swatch');
-  if (sw) {
-    game.save.cosmetics.hue = Number(sw.dataset.hue);
-    game.backend.save(game.save);
-    ui.showGarage(game.save);
-    return;
-  }
-  const tg = t.closest<HTMLButtonElement>('.toggle');
-  if (tg) {
-    const key = tg.dataset.cos as 'underglow' | 'trail' | 'retroSkin';
-    if (key === 'trail') game.save.cosmetics.trail = (game.save.cosmetics.trail + 1) % 3;
-    else game.save.cosmetics[key] = !game.save.cosmetics[key];
-    game.backend.save(game.save);
-    ui.showGarage(game.save);
-  }
-});
-$('garage-cosmetics').addEventListener('change', (e) => {
-  const t = e.target as HTMLInputElement;
-  if (t.id === 'plate-input') {
-    game.save.cosmetics.plate = t.value.toUpperCase().slice(0, 8);
-    game.backend.save(game.save);
-  }
-});
-$('quests-list').addEventListener('click', (e) => {
-  const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('.reroll');
-  if (!btn) return;
-  const slot = Number(btn.dataset.slot);
-  if (rerollQuest(game.save, slot, game.rng)) {
-    game.backend.save(game.save);
-    audio.click();
-  }
-  ui.showQuests(game.save);
-});
-$('perk-cards').addEventListener('click', (e) => {
-  const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('.perk-card');
-  if (!btn) return;
-  game.pickPerk(btn.dataset.perk as PerkId);
-  audio.click();
-  ui.show(null);
-});
+wireMetaHandlers({ game, ui, audio, input });
 
 window.addEventListener('resize', () => renderer.resize());
 
@@ -303,9 +213,22 @@ function frame(now: number): void {
   const dtReal = Math.min(0.1, (now - last) / 1000);
   last = now;
 
-  game.input.steer = input.state.steer;
-  game.input.dragTarget = input.state.dragTarget;
+  game.input.axis = input.state.axis;
   if (input.consumeNitro()) game.requestNitro();
+  const joy = $('joystick');
+  if (input.state.joyActive) {
+    const R = input.radius;
+    joy.classList.remove('hidden');
+    joy.style.left = `${input.state.anchorX - R}px`;
+    joy.style.top = `${input.state.anchorY - R}px`;
+    joy.style.width = `${R * 2}px`;
+    joy.style.height = `${R * 2}px`;
+    const dot = $('joystick-dot');
+    dot.style.left = `${R + (input.state.curX - input.state.anchorX) - 14}px`;
+    dot.style.top = `${R + (input.state.curY - input.state.anchorY) - 14}px`;
+  } else {
+    joy.classList.add('hidden');
+  }
 
   if (game.phase === 'running') {
     acc += dtReal * (game.slowmoT > 0 ? 0.35 : 1);
@@ -373,7 +296,8 @@ declare global {
     __game: {
       game: Game;
       fx: Fx;
-      start: (p: PresetId, daily?: boolean, retro?: boolean) => void;
+      input: Input;
+      start: (p: PresetId, daily?: boolean, retro?: boolean, ghost?: boolean) => void;
       forceCrash: () => void;
       forceCheckpoint: () => void;
     };
@@ -383,6 +307,7 @@ declare global {
 window.__game = {
   game,
   fx,
+  input,
   start: startRun,
   forceCrash: () => game.crash(),
   forceCheckpoint: () => game.openCheckpoint(),
