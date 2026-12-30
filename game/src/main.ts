@@ -6,6 +6,11 @@ import { Fx } from './render/fx';
 import { UI } from './ui/ui';
 import { AudioEngine } from './audio/engine';
 import type { GenreId } from './audio/genres';
+import { Capacitor } from '@capacitor/core';
+import { StatusBar } from '@capacitor/status-bar';
+import { haptic, setHapticsEnabled } from './native/haptics';
+import { rerollQuest } from './quests/quests';
+import type { PerkId } from './perks/perks';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const game = new Game();
@@ -22,6 +27,7 @@ game.events = {
     fx.shake(6);
     fx.doFlash('#00f0ff', 0.1);
     audio.nearMiss();
+    haptic('nearMiss');
   },
   crash: () => {
     const p = renderer.playerScreen(game);
@@ -30,17 +36,35 @@ game.events = {
     fx.shake(24);
     fx.doFlash('#ff2975', 0.55);
     audio.crash();
+    haptic('crash');
   },
   checkpoint: () => {
     fx.doFlash('#00f0ff', 0.22);
     ui.showCheckpoint(game);
     audio.checkpoint();
+    haptic('checkpoint');
   },
   nitroStart: () => {
     fx.doFlash('#ffd319', 0.18);
     audio.nitro();
+    haptic('nitro');
   },
   combo: () => ui.pulseCombo(),
+  shieldBreak: () => {
+    fx.doFlash('#00f0ff', 0.35);
+    fx.shake(12);
+    haptic('nitro');
+  },
+  phantom: () => fx.doFlash('#b967ff', 0.3),
+  phoenix: () => {
+    fx.doFlash('#ffd319', 0.5);
+    fx.shake(16);
+    haptic('crash');
+  },
+  adrenaline: () => {
+    fx.doFlash('#ffffff', 0.4);
+    fx.shake(10);
+  },
 };
 
 const $ = (id: string): HTMLElement => document.getElementById(id)!;
@@ -55,8 +79,8 @@ function enterMenu(): void {
   ui.setHudVisible(false);
 }
 
-function startRun(p: PresetId): void {
-  game.startRun(p);
+function startRun(p: PresetId, daily = false): void {
+  game.startRun(p, daily);
   audio.engineStart();
   ui.show(null);
   ui.setHudVisible(true);
@@ -65,6 +89,8 @@ function startRun(p: PresetId): void {
 $('boot').addEventListener('pointerdown', () => {
   audio.unlock();
   audio.setVolumes(game.save.settings.music, game.save.settings.sfx);
+  setHapticsEnabled(game.save.settings.haptics);
+  if (Capacitor.isNativePlatform()) void StatusBar.hide();
   enterMenu();
 });
 for (const btn of document.querySelectorAll<HTMLButtonElement>('.preset')) {
@@ -100,8 +126,69 @@ $('btn-continue').addEventListener('click', () => {
   game.continueRun();
   ui.show(null);
 });
-$('btn-retry').addEventListener('click', () => startRun(game.preset));
+$('btn-retry').addEventListener('click', () => startRun(game.preset, game.isDaily));
 $('btn-menu').addEventListener('click', () => enterMenu());
+$('btn-garage').addEventListener('click', () => ui.showGarage(game.save));
+$('btn-quests').addEventListener('click', () => ui.showQuests(game.save));
+$('btn-daily').addEventListener('click', () => startRun('standard', true));
+$('btn-garage-back').addEventListener('click', () => enterMenu());
+$('btn-quests-back').addEventListener('click', () => enterMenu());
+
+$('garage-upgrades').addEventListener('click', (e) => {
+  const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('.buy');
+  if (!btn) return;
+  const id = btn.dataset.up as keyof typeof game.save.upgrades;
+  const cost = Number(btn.dataset.cost);
+  if (game.save.garageVolts >= cost && game.save.upgrades[id] < BAL.upgrades.maxLevel) {
+    game.save.garageVolts -= cost;
+    game.save.upgrades[id]++;
+    game.backend.save(game.save);
+    audio.click();
+    ui.showGarage(game.save);
+  }
+});
+$('garage-cosmetics').addEventListener('click', (e) => {
+  const t = e.target as HTMLElement;
+  const sw = t.closest<HTMLButtonElement>('.swatch');
+  if (sw) {
+    game.save.cosmetics.hue = Number(sw.dataset.hue);
+    game.backend.save(game.save);
+    ui.showGarage(game.save);
+    return;
+  }
+  const tg = t.closest<HTMLButtonElement>('.toggle');
+  if (tg) {
+    const key = tg.dataset.cos as 'underglow' | 'trail' | 'retroSkin';
+    if (key === 'trail') game.save.cosmetics.trail = (game.save.cosmetics.trail + 1) % 3;
+    else game.save.cosmetics[key] = !game.save.cosmetics[key];
+    game.backend.save(game.save);
+    ui.showGarage(game.save);
+  }
+});
+$('garage-cosmetics').addEventListener('change', (e) => {
+  const t = e.target as HTMLInputElement;
+  if (t.id === 'plate-input') {
+    game.save.cosmetics.plate = t.value.toUpperCase().slice(0, 8);
+    game.backend.save(game.save);
+  }
+});
+$('quests-list').addEventListener('click', (e) => {
+  const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('.reroll');
+  if (!btn) return;
+  const slot = Number(btn.dataset.slot);
+  if (rerollQuest(game.save, slot, game.rng)) {
+    game.backend.save(game.save);
+    audio.click();
+  }
+  ui.showQuests(game.save);
+});
+$('perk-cards').addEventListener('click', (e) => {
+  const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('.perk-card');
+  if (!btn) return;
+  game.pickPerk(btn.dataset.perk as PerkId);
+  audio.click();
+  ui.show(null);
+});
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && game.phase === 'running') {
@@ -127,7 +214,7 @@ function frame(now: number): void {
   if (input.consumeNitro()) game.requestNitro();
 
   if (game.phase === 'running') {
-    acc += dtReal;
+    acc += dtReal * (game.slowmoT > 0 ? 0.35 : 1);
     let n = 0;
     while (acc >= STEP && n < 10 && game.phase === 'running') {
       game.update(STEP);
@@ -159,7 +246,9 @@ function frame(now: number): void {
       ui.setHudVisible(false);
     } else if (game.phase === 'menu') {
       enterMenu();
-    } else if (game.phase === 'running' && (prevPhase === 'checkpoint' || prevPhase === 'paused')) {
+    } else if (game.phase === 'perk') {
+      ui.showPerk(game);
+    } else if (game.phase === 'running' && (prevPhase === 'checkpoint' || prevPhase === 'paused' || prevPhase === 'perk')) {
       ui.show(null);
       ui.setHudVisible(true);
     }
