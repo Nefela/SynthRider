@@ -6,3 +6,4 @@ android/
 *.apk
 .DS_Store
 test/shots/
+signing/
