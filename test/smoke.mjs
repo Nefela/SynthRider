@@ -45,6 +45,17 @@ const s1 = await page.evaluate(() => ({
 check('run started', s1.phase === 'running', JSON.stringify(s1));
 check('score accumulates', s1.score > 0);
 check('traffic spawned', s1.cars > 0);
+const overlap = await page.evaluate(() => {
+  const cs = window.__game.game.traffic.cars;
+  for (let l = 0; l < 3; l++) {
+    const lane = cs.filter((c) => c.lane === l).sort((a, b) => a.z - b.z);
+    for (let i = 1; i < lane.length; i++) {
+      if (lane[i].z - lane[i].l / 2 < lane[i - 1].z + lane[i - 1].l / 2 - 0.5) return true;
+    }
+  }
+  return false;
+});
+check('no same-lane overlap', overlap === false);
 await page.screenshot({ path: SHOTS + '03-gameplay.png' });
 
 await page.evaluate(() => window.__audio.setGenre('phonk'));
@@ -214,8 +225,15 @@ check('tuning reset works', reset === 60, `interval=${reset}`);
 await page.click('#btn-settings-back');
 
 await page.click('#btn-retro');
-await page.waitForTimeout(400);
+await page.waitForTimeout(150);
+check('retro lane screen', await page.isVisible('#retro'));
+await page.click('#retro-lanes .preset[data-lanes="2"]');
+const rl = await page.evaluate(() => window.__game.game.save.settings.retroLanes);
+check('retro lanes choice saved', rl === 2, `lanes=${rl}`);
+await page.click('#btn-retro-start');
+await page.waitForTimeout(600);
 check('retro mode runs', await page.evaluate(() => window.__game.game.retro && window.__game.game.phase === 'running'));
+check('retro grid uses 2 lanes', await page.evaluate(() => window.__game.game.retroState.lanes) === 2);
 await page.screenshot({ path: SHOTS + '15-retro.png' });
 await page.evaluate(() => window.__game.forceCrash());
 await page.waitForTimeout(1800);
@@ -223,8 +241,16 @@ const retroRes = await page.evaluate(() => window.__game.game.result.preset);
 check('retro results labeled', retroRes.includes('РЕТРО'), retroRes);
 await page.click('#btn-menu');
 
+await page.click('#btn-help');
+await page.waitForTimeout(150);
+check('help screen opens', await page.isVisible('#help'));
+const helpRows = await page.evaluate(() => document.querySelectorAll('.help-row').length);
+check('help lists events', helpRows >= 8, `rows=${helpRows}`);
+await page.screenshot({ path: SHOTS + '16-help.png' });
+await page.click('#btn-help-back');
+
 const ver = await page.evaluate(() => document.getElementById('menu-version').textContent);
-check('version displayed', ver.includes('0.2'), ver);
+check('version displayed', ver.includes('0.3'), ver);
 
 await page.setViewportSize({ width: 844, height: 390 });
 await page.waitForTimeout(600);
