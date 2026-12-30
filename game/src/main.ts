@@ -1,15 +1,18 @@
-import type { PresetId } from './core/balance';
+import { BAL, type PresetId } from './core/balance';
 import { Game } from './core/game';
 import { Input } from './input/input';
 import { Renderer } from './render/renderer';
 import { Fx } from './render/fx';
 import { UI } from './ui/ui';
+import { AudioEngine } from './audio/engine';
+import type { GenreId } from './audio/genres';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const game = new Game();
 const fx = new Fx();
 const renderer = new Renderer(canvas);
 const ui = new UI();
+const audio = new AudioEngine();
 const input = new Input(canvas, () => game.playerX, () => game.phase === 'running');
 
 game.events = {
@@ -18,6 +21,7 @@ game.events = {
     fx.burst(p.x, p.y - 30, '#00f0ff', 12, 190);
     fx.shake(6);
     fx.doFlash('#00f0ff', 0.1);
+    audio.nearMiss();
   },
   crash: () => {
     const p = renderer.playerScreen(game);
@@ -25,12 +29,17 @@ game.events = {
     fx.burst(p.x, p.y - 20, '#ffd319', 40, 330);
     fx.shake(24);
     fx.doFlash('#ff2975', 0.55);
+    audio.crash();
   },
   checkpoint: () => {
     fx.doFlash('#00f0ff', 0.22);
     ui.showCheckpoint(game);
+    audio.checkpoint();
   },
-  nitroStart: () => fx.doFlash('#ffd319', 0.18),
+  nitroStart: () => {
+    fx.doFlash('#ffd319', 0.18);
+    audio.nitro();
+  },
   combo: () => ui.pulseCombo(),
 };
 
@@ -39,6 +48,8 @@ let selectedPreset: PresetId = 'standard';
 
 function enterMenu(): void {
   game.phase = 'menu';
+  audio.engineStop();
+  audio.setPaused(false);
   ui.menuBalance(game.save.garageVolts);
   ui.show('menu');
   ui.setHudVisible(false);
@@ -46,24 +57,41 @@ function enterMenu(): void {
 
 function startRun(p: PresetId): void {
   game.startRun(p);
+  audio.engineStart();
   ui.show(null);
   ui.setHudVisible(true);
 }
 
-$('boot').addEventListener('pointerdown', () => enterMenu());
+$('boot').addEventListener('pointerdown', () => {
+  audio.unlock();
+  audio.setVolumes(game.save.settings.music, game.save.settings.sfx);
+  enterMenu();
+});
 for (const btn of document.querySelectorAll<HTMLButtonElement>('.preset')) {
   btn.addEventListener('click', () => {
     selectedPreset = btn.dataset.preset as PresetId;
+    audio.click();
     for (const b of document.querySelectorAll('.preset')) b.classList.toggle('selected', b === btn);
+  });
+}
+for (const btn of document.querySelectorAll<HTMLButtonElement>('.genre')) {
+  btn.addEventListener('click', () => {
+    audio.setGenre(btn.dataset.genre as GenreId);
+    audio.click();
+    for (const b of document.querySelectorAll('.genre')) {
+      b.classList.toggle('selected', (b as HTMLElement).dataset.genre === btn.dataset.genre);
+    }
   });
 }
 $('btn-start').addEventListener('click', () => startRun(selectedPreset));
 $('btn-pause').addEventListener('click', () => {
   game.pause();
+  audio.setPaused(true);
   ui.show('pause');
 });
 $('btn-resume').addEventListener('click', () => {
   game.resume();
+  audio.setPaused(false);
   ui.show(null);
 });
 $('btn-quit').addEventListener('click', () => game.quit());
@@ -78,6 +106,7 @@ $('btn-menu').addEventListener('click', () => enterMenu());
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && game.phase === 'running') {
     game.pause();
+    audio.setPaused(true);
     ui.show('pause');
   }
 });
@@ -110,8 +139,22 @@ function frame(now: number): void {
     game.update(dtReal);
   }
 
+  const speedNorm = Math.max(0, Math.min(1,
+    (game.speed - BAL.speed.base) / (BAL.speed.max * BAL.nitro.speedMul - BAL.speed.base)));
+  let inten = 0.12;
+  if (game.phase === 'running') {
+    inten = 0.15 + speedNorm * 0.5 + ((game.economy.comboMul - 1) / 7) * 0.35 + (game.nitroActive ? 0.25 : 0);
+    audio.engineUpdate(speedNorm, game.nitroActive);
+  } else if (game.phase === 'checkpoint' || game.phase === 'paused') {
+    inten = 0.22;
+  } else if (game.phase === 'crashing') {
+    inten = 0.05;
+  }
+  audio.setIntensity(Math.min(1, inten));
+
   if (game.phase !== prevPhase) {
     if (game.phase === 'results') {
+      audio.engineStop();
       ui.showResults(game);
       ui.setHudVisible(false);
     } else if (game.phase === 'menu') {
@@ -148,6 +191,7 @@ declare global {
       forceCrash: () => void;
       forceCheckpoint: () => void;
     };
+    __audio: AudioEngine;
   }
 }
 window.__game = {
@@ -157,3 +201,4 @@ window.__game = {
   forceCrash: () => game.crash(),
   forceCheckpoint: () => game.openCheckpoint(),
 };
+window.__audio = audio;
