@@ -1,4 +1,5 @@
 import { BAL, defaultTuning } from '../core/balance';
+import { defaultEventsEnabled } from '../save/save';
 import type { Game } from '../core/game';
 import type { UI } from './ui';
 import type { AudioEngine } from '../audio/engine';
@@ -9,23 +10,15 @@ import { setHapticsEnabled } from '../native/haptics';
 
 const $ = (id: string): HTMLElement => document.getElementById(id)!;
 
-export interface WireDeps {
-  game: Game;
-  ui: UI;
-  audio: AudioEngine;
-  input: Input;
-}
+export interface WireDeps { game: Game; ui: UI; audio: AudioEngine; input: Input }
 
 export function wireMetaHandlers({ game, ui, audio, input }: WireDeps): void {
   $('btn-settings-reset').addEventListener('click', () => {
     const s = game.save.settings;
     s.tuning = defaultTuning();
-    s.music = 0.8;
-    s.sfx = 0.9;
-    s.engine = 0.7;
-    s.haptics = true;
-    s.controlMode = 'joystick';
-    s.retroLanes = 3;
+    s.music = 0.8; s.sfx = 0.9; s.engine = 0.7;
+    s.haptics = true; s.controlMode = 'joystick'; s.retroLanes = 3;
+    s.eventsEnabled = defaultEventsEnabled();
     game.applySettings();
     input.mode = s.controlMode;
     audio.setVolumes(s.music, s.sfx, s.engine);
@@ -53,8 +46,20 @@ export function wireMetaHandlers({ game, ui, audio, input }: WireDeps): void {
     const target = e.target as HTMLElement;
     const tipBtn = target.closest<HTMLButtonElement>('.tip-btn');
     if (tipBtn) {
-      const box = document.querySelector(`[data-tiptext="${tipBtn.dataset.tip}"]`);
+      const key = tipBtn.dataset.tip;
+      document.querySelectorAll('[data-tiptext]').forEach((el) => {
+        if (el.getAttribute('data-tiptext') !== key) el.classList.add('hidden');
+      });
+      const box = document.querySelector(`[data-tiptext="${key}"]`);
       if (box) box.classList.toggle('hidden');
+      return;
+    }
+    const evBtn = target.closest<HTMLButtonElement>('[data-event]');
+    if (evBtn) {
+      const id = evBtn.dataset.event as string;
+      game.save.settings.eventsEnabled[id] = !(game.save.settings.eventsEnabled[id] !== false);
+      game.backend.save(game.save);
+      ui.showSettings(game.save);
       return;
     }
     const tg = target.closest<HTMLButtonElement>('[data-set]');
@@ -70,7 +75,6 @@ export function wireMetaHandlers({ game, ui, audio, input }: WireDeps): void {
     game.backend.save(game.save);
     ui.showSettings(game.save);
   });
-
   $('garage-upgrades').addEventListener('click', (e) => {
     const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('.buy');
     if (!btn) return;
@@ -113,10 +117,7 @@ export function wireMetaHandlers({ game, ui, audio, input }: WireDeps): void {
     const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('.reroll');
     if (!btn) return;
     const slot = Number(btn.dataset.slot);
-    if (rerollQuest(game.save, slot, game.rng)) {
-      game.backend.save(game.save);
-      audio.click();
-    }
+    if (rerollQuest(game.save, slot, game.rng)) { game.backend.save(game.save); audio.click(); }
     ui.showQuests(game.save);
   });
   $('perk-cards').addEventListener('click', (e) => {
