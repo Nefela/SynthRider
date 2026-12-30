@@ -12,7 +12,6 @@ export class Input {
   private getPlayerX: () => number;
   private active: () => boolean;
   private pointer: { id: number; x0: number; y0: number; px0: number; dragging: boolean } | null = null;
-  private lastTap = 0;
   private keys = new Set<string>();
 
   constructor(el: HTMLElement, getPlayerX: () => number, active: () => boolean) {
@@ -30,11 +29,6 @@ export class Input {
 
   private down(e: PointerEvent): void {
     if (!this.active()) return;
-    const now = performance.now();
-    if (now - this.lastTap < 300 && this.pointer === null) {
-      this.state.nitroReq = true;
-    }
-    this.lastTap = now;
     this.pointer = { id: e.pointerId, x0: e.clientX, y0: e.clientY, px0: this.getPlayerX(), dragging: false };
     this.state.steer = e.clientX < window.innerWidth / 2 ? -1 : 1;
     this.el.setPointerCapture(e.pointerId);
@@ -65,8 +59,7 @@ export class Input {
 
   private key(e: KeyboardEvent, down: boolean): void {
     const k = e.key.toLowerCase();
-    if (['arrowleft', 'arrowright', 'a', 'd', ' '].includes(k)) e.preventDefault();
-    if (down && k === ' ' && this.active()) this.state.nitroReq = true;
+    if (['arrowleft', 'arrowright', 'a', 'd'].includes(k)) e.preventDefault();
     if (down) this.keys.add(k);
     else this.keys.delete(k);
     const left = this.keys.has('arrowleft') || this.keys.has('a');

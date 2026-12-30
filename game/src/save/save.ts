@@ -1,4 +1,5 @@
 import type { UpgradeId } from '../garage/garage';
+import { defaultTuning, type Tuning } from '../core/balance';
 
 export interface QuestState {
   tpl: string;
@@ -13,7 +14,7 @@ export interface SaveData {
   garageVolts: number;
   best: Record<string, number>;
   totalRuns: number;
-  settings: { music: number; sfx: number; haptics: boolean; lang: 'ru' | 'en' };
+  settings: { music: number; sfx: number; haptics: boolean; lang: 'ru' | 'en'; tuning: Tuning };
   upgrades: Record<UpgradeId, number>;
   cosmetics: { hue: number; underglow: boolean; trail: number; plate: string; retroSkin: boolean };
   quests: QuestState[];
@@ -38,7 +39,7 @@ export function defaultSave(): SaveData {
     garageVolts: 0,
     best: {},
     totalRuns: 0,
-    settings: { music: 0.8, sfx: 0.9, haptics: true, lang: 'ru' },
+    settings: { music: 0.8, sfx: 0.9, haptics: true, lang: 'ru', tuning: defaultTuning() },
     upgrades: { handling: 0, nitro: 0, shield: 0, slipstream: 0, contracts: 0 },
     cosmetics: { hue: 185, underglow: true, trail: 1, plate: 'SYNTH', retroSkin: false },
     quests: [],
@@ -63,7 +64,7 @@ export class LocalSave implements SaveBackend {
         v: 2,
         upgrades: { ...def.upgrades, ...(d.upgrades ?? {}) },
         cosmetics: { ...def.cosmetics, ...(d.cosmetics ?? {}) },
-        settings: { ...def.settings, ...(d.settings ?? {}) },
+        settings: { ...def.settings, ...(d.settings ?? {}), tuning: { ...def.settings.tuning, ...(d.settings?.tuning ?? {}) } },
         stats: { ...def.stats, ...(d.stats ?? {}) },
         quests: d.quests ?? [],
         rerolls: d.rerolls?.date === today() ? d.rerolls : def.rerolls,

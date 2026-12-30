@@ -1,4 +1,4 @@
-export type CarType = 'sedan' | 'truck' | 'changer' | 'emergency' | 'brick';
+export type CarType = 'sedan' | 'truck' | 'changer' | 'emergency' | 'brick' | 'cone' | 'rival';
 
 export interface TrafficCar {
   id: number;
@@ -41,6 +41,11 @@ export interface GameEvents {
   phantom: () => void;
   phoenix: () => void;
   adrenaline: () => void;
+  eventStart: (id: string) => void;
+  eventEnd: (id: string) => void;
+  chaseCaught: () => void;
+  chaseEscaped: () => void;
+  rivalPassed: () => void;
 }
 
 export interface TrafficEvents {

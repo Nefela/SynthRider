@@ -1,3 +1,5 @@
+export const VERSION = '0.2.0';
+
 export const BAL = {
   lanes: 3,
   laneWidth: 3.2,
@@ -7,7 +9,7 @@ export const BAL = {
   steer: { speed: 7.5, dragLerp: 14, worldPerScreen: 13 },
   nitro: {
     chargeRate: 0.16,
-    draftRange: [5, 22] as const,
+    draftRange: [5, 22],
     draftDx: 1.35,
     duration: 3,
     speedMul: 1.45,
@@ -24,17 +26,27 @@ export const BAL = {
     hardcore: { ramp: 0.2, voltRate: 1.5, density: 1.35, label: 'ХАРДКОР' },
   },
   traffic: {
-    spawnZ: 230,
+    spawnZ: 130,
     removeZ: -25,
-    speeds: [12, 19] as const,
-    truckSpeed: [12, 14] as const,
-    emergencySpeed: [24, 26] as const,
+    speeds: [12, 19],
+    truckSpeed: [12, 14],
+    emergencySpeed: [24, 26],
     brickSpeed: 10,
     waveGapBase: 34,
     waveGapSpeed: 0.25,
     wallChance: 0.05,
-    changerWindow: [45, 95] as const,
+    changerWindow: [45, 95],
     changerRate: 2.6,
+  },
+  collision: { lengthFactor: 0.62, widthFactor: 0.9 },
+  pacing: {
+    primeZ: [35, 70, 110],
+    startDensity: 0.45,
+    rampTime: 60,
+    cpBoost: 0.15,
+    maxBoost: 0.6,
+    userRamp: 1,
+    userDensity: 1,
   },
   camera: { height: 4.5, depth: 0.84, behind: 7, drawDist: 260, horizon: 0.4 },
   crash: { slowmo: 0.3, duration: 1.4 },
@@ -48,6 +60,50 @@ export const BAL = {
   },
   perks: { choiceCount: 3 },
   quests: { slots: 3, rerollBase: 50 },
-} as const;
+  music: { sectionBars: 8, progressionBars: 16, keyChangeBars: 32 },
+  daily: { voltMul: 2 },
+  events: { firstDelay: 25, minGap: 22, maxGap: 40 },
+};
 
 export type PresetId = keyof typeof BAL.presets;
+
+export interface Tuning {
+  baseSpeed: number;
+  maxSpeed: number;
+  rampMul: number;
+  densityMul: number;
+  nearMissGap: number;
+  checkpointInterval: number;
+  scorePerVolt: number;
+  nitroCharge: number;
+  nitroDuration: number;
+  comboDecay: number;
+}
+
+export function defaultTuning(): Tuning {
+  return {
+    baseSpeed: 22,
+    maxSpeed: 48,
+    rampMul: 1,
+    densityMul: 1,
+    nearMissGap: 0.95,
+    checkpointInterval: 60,
+    scorePerVolt: 100,
+    nitroCharge: 0.16,
+    nitroDuration: 3,
+    comboDecay: 6,
+  };
+}
+
+export function applyTuning(t: Tuning): void {
+  BAL.speed.base = t.baseSpeed;
+  BAL.speed.max = t.maxSpeed;
+  BAL.nearMiss.gap = t.nearMissGap;
+  BAL.checkpoint.interval = t.checkpointInterval;
+  BAL.checkpoint.scorePerVolt = t.scorePerVolt;
+  BAL.nitro.chargeRate = t.nitroCharge;
+  BAL.nitro.duration = t.nitroDuration;
+  BAL.combo.decayTime = t.comboDecay;
+  BAL.pacing.userRamp = t.rampMul;
+  BAL.pacing.userDensity = t.densityMul;
+}
