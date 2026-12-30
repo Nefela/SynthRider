@@ -22,6 +22,7 @@ if [ ! -d android ]; then
   npx cap add android
 fi
 sed -i 's/minSdkVersion = 23/minSdkVersion = 26/' android/variables.gradle
+sed -i 's/versionCode 1/versionCode 2/; s/versionName "1.0"/versionName "0.2.0"/' android/app/build.gradle
 echo "sdk.dir=$ROOT/.toolchain/android-sdk" > android/local.properties
 chmod +x android/gradlew
 npx cap sync android
