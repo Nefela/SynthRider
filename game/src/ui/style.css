@@ -111,6 +111,26 @@ button.nav.retro { border-color: #9bbc0f; color: #9bbc0f; box-shadow: 0 0 10px r
 .help-row small { color: #cfc8ee; font-size: 12px; line-height: 1.5; }
 #retro-lanes { display: flex; gap: 10px; justify-content: center; }
 
+#joystick {
+  position: fixed; z-index: 6; pointer-events: none;
+  border: 2px solid rgba(0, 240, 255, 0.5); border-radius: 50%;
+  background: rgba(0, 240, 255, 0.08);
+}
+#joystick-dot {
+  position: absolute; width: 28px; height: 28px; border-radius: 50%;
+  background: rgba(0, 240, 255, 0.6); box-shadow: 0 0 12px rgba(0, 240, 255, 0.7);
+}
+.tip-btn {
+  width: 20px; height: 20px; padding: 0; border-radius: 50%;
+  border: 1px solid #7a6aa8; color: #b8a6e8; background: none; box-shadow: none;
+  font-size: 12px; line-height: 1; vertical-align: middle;
+}
+.tip-text {
+  font-size: 11px; color: #9a8ac8; background: rgba(20, 12, 40, 0.7);
+  border: 1px dashed #3a2a6a; border-radius: 6px; padding: 6px 8px;
+  text-align: left; line-height: 1.4;
+}
+
 #cp-title { color: #00f0ff; letter-spacing: 4px; font-size: 26px; text-shadow: 0 0 16px rgba(0, 240, 255, 0.7); }
 .cp-delta { font-size: 34px; font-weight: 900; color: #05ffa1; text-shadow: 0 0 16px rgba(5, 255, 161, 0.7); }
 .cp-bank { font-size: 17px; color: #ff5c8a; }
