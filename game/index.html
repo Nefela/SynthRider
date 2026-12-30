@@ -53,6 +53,7 @@
     <button id="btn-daily" class="nav">ДЕЙЛИ</button>
     <button id="btn-retro" class="nav retro">РЕТРО 1999</button>
     <button id="btn-settings" class="nav">НАСТРОЙКИ</button>
+    <button id="btn-help" class="nav">СПРАВКА</button>
   </div>
   <button id="btn-start" class="big">ПОЕХАЛИ</button>
   <p class="hint">удерживай край экрана — плавное смещение · свайп — вести машину · кнопка NITRO — буст</p>
@@ -88,6 +89,23 @@
   <div id="daily-info"></div>
   <button id="btn-daily-start" class="big risk">СТАРТ ДЕЙЛИ</button>
   <button id="btn-daily-back" class="big ghost">НАЗАД</button>
+</div>
+
+<div id="retro" class="screen hidden">
+  <h2 class="screen-title">РЕТРО 1999</h2>
+  <p class="hint">как в Brick Game 9999-в-1: квадратики, рывковое движение, ДТП при пересечении клеток</p>
+  <div id="retro-lanes">
+    <button class="preset" data-lanes="2">2 ПОЛОСЫ<small>проще</small></button>
+    <button class="preset selected" data-lanes="3">3 ПОЛОСЫ<small>классика</small></button>
+  </div>
+  <button id="btn-retro-start" class="big">ИГРАТЬ</button>
+  <button id="btn-retro-back" class="big ghost">НАЗАД</button>
+</div>
+
+<div id="help" class="screen hidden">
+  <h2 class="screen-title">ПРАВИЛА И СОБЫТИЯ</h2>
+  <div id="help-list"></div>
+  <button id="btn-help-back" class="big ghost">НАЗАД</button>
 </div>
 
 <div id="perk" class="screen hidden">
