@@ -26,7 +26,7 @@ export class Traffic {
     });
   }
 
-  update(dt: number, playerSpeed: number, playerX: number, density: number, gapMul = 1): TrafficEvents {
+  update(dt: number, playerSpeed: number, playerX: number, density: number, gapMul = 1, fog = false): TrafficEvents {
     const ev: TrafficEvents = { crashed: false, nearMisses: 0, overtakes: 0, drafting: false };
     const P = BAL.player;
     const T = BAL.traffic;
@@ -75,7 +75,7 @@ export class Traffic {
 
     this.waveAccum -= playerSpeed * dt;
     if (this.waveAccum <= 0) {
-      this.spawnWave(density);
+      this.spawnWave(density, fog);
       this.waveAccum = (T.waveGapBase + playerSpeed * T.waveGapSpeed) / Math.max(0.3, density);
     }
     return ev;
@@ -102,15 +102,15 @@ export class Traffic {
     );
   }
 
-  private spawnWave(density: number): void {
+  private spawnWave(density: number, fog = false): void {
     const T = BAL.traffic;
-    const z = T.spawnZ + this.rng.range(0, 12);
+    const z = (fog ? T.fogSpawnZ : T.spawnZ) + this.rng.range(0, 12);
     const clearLanes = [0, 1, 2].filter((l) => this.laneClear(l, z, 20));
     if (clearLanes.length === 0) return;
     const freeLane = this.rng.pick(clearLanes);
     const isWall = this.rng.chance(T.wallChance * density);
     const others = [0, 1, 2].filter((l) => l !== freeLane);
-    const twoProb = Math.min(0.6, 0.35 * density);
+    const twoProb = Math.min(0.75, 0.35 * density);
     const occupy = isWall ? others : this.rng.chance(twoProb) ? others : [this.rng.pick(others)];
 
     for (const lane of occupy) {

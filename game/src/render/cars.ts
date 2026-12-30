@@ -12,6 +12,7 @@ export function drawCar(
   ratio: number,
   underglow = true,
   plate?: string,
+  brakeLights = false,
 ): void {
   if (pxw < 2) return;
   const pxh = pxw * ratio * 0.62;
@@ -87,12 +88,15 @@ export function drawCar(
 
   const tlY = y + pxh * 0.86;
   const tlW = pxw * 0.2;
-  const tlH = Math.max(1.5, pxh * 0.07);
-  ctx.shadowColor = '#ff2244';
-  ctx.shadowBlur = pxw * 0.2;
-  ctx.fillStyle = '#ff3355';
+  const tlH = Math.max(1.5, pxh * (brakeLights ? 0.11 : 0.07));
+  ctx.shadowColor = brakeLights ? '#ff4455' : '#ff2244';
+  ctx.shadowBlur = pxw * (brakeLights ? 0.5 : 0.2);
+  ctx.fillStyle = brakeLights ? '#ff6677' : '#ff3355';
   ctx.fillRect(x + pxw * 0.08, tlY, tlW, tlH);
   ctx.fillRect(x + pxw * 0.72, tlY, tlW, tlH);
+  if (brakeLights) {
+    ctx.fillRect(x + pxw * 0.34, tlY, pxw * 0.32, tlH * 0.7);
+  }
 
   if (type === 'emergency') {
     const phase = Math.floor(blink * 6) % 2 === 0;
