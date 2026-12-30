@@ -11,12 +11,26 @@ export function drawCar(
   blink: number,
   ratio: number,
   underglow = true,
+  plate?: string,
 ): void {
   if (pxw < 2) return;
   const pxh = pxw * ratio * 0.62;
   const x = sx - pxw / 2;
   const y = sy - pxh;
   const r = Math.min(pxw * 0.18, 6);
+
+  if (type === 'cone') {
+    ctx.fillStyle = '#ff7a1f';
+    ctx.beginPath();
+    ctx.moveTo(sx, y);
+    ctx.lineTo(x + pxw, sy);
+    ctx.lineTo(x, sy);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(x + pxw * 0.2, y + pxh * 0.5, pxw * 0.6, Math.max(1, pxh * 0.15));
+    return;
+  }
 
   if (type === 'brick') {
     ctx.fillStyle = '#9bbc0f';
@@ -94,6 +108,20 @@ export function drawCar(
       ctx.fillRect(x + pxw * 0.02, y + pxh * 0.5, pxw * 0.08, tlH);
       ctx.fillRect(x + pxw * 0.9, y + pxh * 0.5, pxw * 0.08, tlH);
     }
+  }
+  if (plate && isPlayer && pxw > 30) {
+    const pw = pxw * 0.4;
+    const ph = Math.max(6, pxh * 0.12);
+    const px = sx - pw / 2;
+    const py = y + pxh * 0.66;
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#e8e6ff';
+    ctx.fillRect(px, py, pw, ph);
+    ctx.fillStyle = '#140c28';
+    ctx.font = `bold ${Math.max(5, ph * 0.7)}px monospace`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(plate.slice(0, 8), sx, py + ph / 2);
   }
   ctx.restore();
 }
