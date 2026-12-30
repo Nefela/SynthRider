@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0616">
+<link rel="icon" href="data:,">
+<title>SynthRider</title>
+<link rel="stylesheet" href="/src/ui/style.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud" class="hidden">
+  <div id="cpbar"><div id="cpfill"></div></div>
+  <div class="hud-top">
+    <div id="hud-score">0</div>
+    <div id="hud-combo" class="hidden">×1</div>
+    <div id="hud-volts">⚡ 0</div>
+  </div>
+  <button id="btn-pause" aria-label="pause">II</button>
+  <div class="hud-bottom">
+    <div id="hud-speed">0 км/ч</div>
+    <div id="nitro-wrap"><div id="nitro-fill"></div><span id="nitro-label">NITRO</span></div>
+    <div id="hud-dist">0 м</div>
+  </div>
+</div>
+
+<div id="boot" class="screen">
+  <h1 class="logo">SYNTH<span>RIDER</span></h1>
+  <p class="tagline">neon traffic racer</p>
+  <p class="tap-hint">ТАПНИ, ЧТОБЫ НАЧАТЬ</p>
+</div>
+
+<div id="menu" class="screen hidden">
+  <h1 class="logo small">SYNTH<span>RIDER</span></h1>
+  <div id="menu-balance">⚡ 0</div>
+  <div id="presets">
+    <button class="preset" data-preset="chill">ЧИЛЛ<small>медленно · ×0.7⚡</small></button>
+    <button class="preset selected" data-preset="standard">СТАНДАРТ<small>средне · ×1.0⚡</small></button>
+    <button class="preset" data-preset="hardcore">ХАРДКОР<small>быстро · ×1.5⚡</small></button>
+  </div>
+  <button id="btn-start" class="big">ПОЕХАЛИ</button>
+  <p class="hint">удерживай край экрана — плавное смещение · свайп — вести машину · двойной тап — нитро</p>
+</div>
+
+<div id="checkpoint" class="screen hidden">
+  <h2 id="cp-title">ЧЕКПОИНТ 1</h2>
+  <p id="cp-delta" class="cp-delta">+0 ⚡</p>
+  <p id="cp-bank" class="cp-bank">под риском: 0 ⚡</p>
+  <button id="btn-bank" class="big safe">ЗАБРАТЬ И ВЫЙТИ</button>
+  <button id="btn-continue" class="big risk">ЕХАТЬ ДАЛЬШЕ →</button>
+  <p class="hint">разобьёшься — все незачисленные вольты сгорят</p>
+</div>
+
+<div id="results" class="screen hidden">
+  <h2 id="res-title">ЗАЕЗД ОКОНЧЕН</h2>
+  <div id="res-stats"></div>
+  <button id="btn-retry" class="big">ЕЩЁ ЗАЕЗД</button>
+  <button id="btn-menu" class="big ghost">В МЕНЮ</button>
+</div>
+
+<div id="pause" class="screen hidden">
+  <h2>ПАУЗА</h2>
+  <button id="btn-resume" class="big">ПРОДОЛЖИТЬ</button>
+  <button id="btn-quit" class="big ghost">ВЫЙТИ В МЕНЮ</button>
+</div>
+
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

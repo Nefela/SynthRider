@@ -1,0 +1,43 @@
+export const BAL = {
+  lanes: 3,
+  laneWidth: 3.2,
+  roadHalf: 4.8,
+  player: { width: 1.9, length: 4.2 },
+  speed: { base: 22, max: 48 },
+  steer: { speed: 7.5, dragLerp: 14, worldPerScreen: 13 },
+  nitro: {
+    chargeRate: 0.16,
+    draftRange: [5, 22] as const,
+    draftDx: 1.35,
+    duration: 3,
+    speedMul: 1.45,
+    scoreMul: 3,
+    minManual: 0.25,
+  },
+  nearMiss: { gap: 0.95, score: 100 },
+  overtake: { score: 15 },
+  combo: { tiers: [0, 3, 6, 10, 15], muls: [1, 2, 3, 5, 8], decayTime: 6, decayStep: 3 },
+  checkpoint: { interval: 60, scorePerVolt: 100 },
+  presets: {
+    chill: { ramp: 0.05, voltRate: 0.7, density: 0.7, label: 'ЧИЛЛ' },
+    standard: { ramp: 0.11, voltRate: 1.0, density: 1.0, label: 'СТАНДАРТ' },
+    hardcore: { ramp: 0.2, voltRate: 1.5, density: 1.35, label: 'ХАРДКОР' },
+  },
+  traffic: {
+    spawnZ: 230,
+    removeZ: -25,
+    speeds: [12, 19] as const,
+    truckSpeed: [12, 14] as const,
+    emergencySpeed: [24, 26] as const,
+    brickSpeed: 10,
+    waveGapBase: 34,
+    waveGapSpeed: 0.25,
+    wallChance: 0.05,
+    changerWindow: [45, 95] as const,
+    changerRate: 2.6,
+  },
+  camera: { height: 4.5, depth: 0.84, behind: 7, drawDist: 260, horizon: 0.4 },
+  crash: { slowmo: 0.3, duration: 1.4 },
+} as const;
+
+export type PresetId = keyof typeof BAL.presets;
