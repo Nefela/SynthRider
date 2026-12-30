@@ -5,7 +5,7 @@ export const BAL = {
   laneWidth: 3.2,
   roadHalf: 4.8,
   player: { width: 1.9, length: 4.2 },
-  speed: { base: 22, max: 48 },
+  speed: { base: 22, max: 48, accel: 9, decel: 16, brakeMul: 0.45 },
   steer: { speed: 7.5, dragLerp: 14, worldPerScreen: 13 },
   nitro: {
     chargeRate: 0.16,
@@ -21,12 +21,13 @@ export const BAL = {
   combo: { tiers: [0, 3, 6, 10, 15], muls: [1, 2, 3, 5, 8], decayTime: 6, decayStep: 3 },
   checkpoint: { interval: 60, scorePerVolt: 100 },
   presets: {
-    chill: { ramp: 0.05, voltRate: 0.7, density: 0.7, label: 'ЧИЛЛ' },
-    standard: { ramp: 0.11, voltRate: 1.0, density: 1.0, label: 'СТАНДАРТ' },
-    hardcore: { ramp: 0.2, voltRate: 1.5, density: 1.35, label: 'ХАРДКОР' },
+    chill: { ramp: 0.03, voltRate: 0.7, density: 0.55, label: 'ЧИЛЛ' },
+    standard: { ramp: 0.06, voltRate: 1.0, density: 1.0, label: 'СТАНДАРТ' },
+    hardcore: { ramp: 0.16, voltRate: 1.5, density: 1.8, label: 'ХАРДКОР' },
   },
   traffic: {
     spawnZ: 130,
+    fogSpawnZ: 70,
     removeZ: -25,
     speeds: [12, 19],
     truckSpeed: [12, 14],
@@ -45,6 +46,7 @@ export const BAL = {
     rampTime: 60,
     cpBoost: 0.15,
     maxBoost: 0.6,
+    cpSpeedStep: 1.2,
     userRamp: 1,
     userDensity: 1,
   },
@@ -61,7 +63,7 @@ export const BAL = {
   perks: { choiceCount: 3 },
   quests: { slots: 3, rerollBase: 50 },
   music: { sectionBars: 8, progressionBars: 16, keyChangeBars: 32 },
-  daily: { voltMul: 2 },
+  daily: { voltMul: 2, difficultyMul: 1.35 },
   events: { firstDelay: 25, minGap: 22, maxGap: 40 },
 };
 
@@ -78,6 +80,8 @@ export interface Tuning {
   nitroCharge: number;
   nitroDuration: number;
   comboDecay: number;
+  eventRateMul: number;
+  eventStrengthMul: number;
 }
 
 export function defaultTuning(): Tuning {
@@ -92,6 +96,8 @@ export function defaultTuning(): Tuning {
     nitroCharge: 0.16,
     nitroDuration: 3,
     comboDecay: 6,
+    eventRateMul: 1,
+    eventStrengthMul: 1,
   };
 }
 

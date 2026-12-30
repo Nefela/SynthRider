@@ -26,7 +26,7 @@ export class RetroGame {
   ticks = 0;
   wallOffset = 0;
   private tickAcc = 0;
-  private tickMs = 260;
+  private tickMs = 280;
   private spawnTick = 0;
 
   constructor(lanes: number) {
@@ -62,12 +62,12 @@ export class RetroGame {
         return true;
       });
       this.spawnTick++;
-      const every = this.lanes === 2 ? 10 : 9;
+      const every = (this.lanes === 2 ? 12 : 11) - Math.min(3, Math.floor(this.ticks / 60));
       if (this.spawnTick >= every) {
         this.spawnTick = 0;
         this.spawn();
       }
-      this.tickMs = Math.max(120, 260 - this.ticks * 0.4);
+      this.tickMs = Math.max(150, 280 - this.ticks * 0.15);
       const pc = RetroGame.cells(this.playerLane, this.playerRow);
       for (const e of this.enemies) {
         const ec = RetroGame.cells(e.lane, e.row);
