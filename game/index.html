@@ -45,8 +45,35 @@
     <button class="genre" data-genre="phonk">PHONK</button>
     <button class="genre" data-genre="dnb">D&B</button>
   </div>
+  <div id="menu-nav">
+    <button id="btn-garage" class="nav">ГАРАЖ</button>
+    <button id="btn-quests" class="nav">ЗАДАНИЯ</button>
+    <button id="btn-daily" class="nav">ДЕЙЛИ</button>
+  </div>
   <button id="btn-start" class="big">ПОЕХАЛИ</button>
   <p class="hint">удерживай край экрана — плавное смещение · свайп — вести машину · двойной тап — нитро</p>
+</div>
+
+<div id="garage" class="screen hidden">
+  <h2 class="screen-title">ГАРАЖ</h2>
+  <div id="garage-balance" class="balance">⚡ 0</div>
+  <div id="garage-upgrades"></div>
+  <h3 class="screen-sub">КОСМЕТИКА</h3>
+  <div id="garage-cosmetics"></div>
+  <button id="btn-garage-back" class="big ghost">НАЗАД</button>
+</div>
+
+<div id="quests" class="screen hidden">
+  <h2 class="screen-title">ЗАДАНИЯ</h2>
+  <p class="hint">награда зачисляется сразу · реролл за вольты (цена растёт ×2 за день)</p>
+  <div id="quests-list"></div>
+  <button id="btn-quests-back" class="big ghost">НАЗАД</button>
+</div>
+
+<div id="perk" class="screen hidden">
+  <h2 class="screen-title">ВЫБЕРИ ПЕРК</h2>
+  <p class="hint">едешь дальше — все незачисленные вольты под риском</p>
+  <div id="perk-cards"></div>
 </div>
 
 <div id="checkpoint" class="screen hidden">

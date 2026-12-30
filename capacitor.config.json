@@ -1,0 +1,11 @@
+{
+  "appId": "com.nefela.synthrider",
+  "appName": "SynthRider",
+  "webDir": "game/dist",
+  "android": {
+    "backgroundColor": "#0b0616"
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}

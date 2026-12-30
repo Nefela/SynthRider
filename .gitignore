@@ -2,9 +2,7 @@ node_modules/
 dist/
 .toolchain/
 *.log
-android/.gradle/
-android/build/
-android/app/build/
-android/local.properties
+android/
+*.apk
 .DS_Store
 test/shots/
