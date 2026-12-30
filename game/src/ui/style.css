@@ -105,6 +105,12 @@ button.nav.retro { border-color: #9bbc0f; color: #9bbc0f; box-shadow: 0 0 10px r
   display: flex; flex-direction: column; gap: 8px; font-size: 14px; color: #cfc8ee; width: min(360px, 90vw); }
 .daily-card p { margin: 0; }
 
+#help-list { width: min(440px, 92vw); display: flex; flex-direction: column; gap: 8px; }
+.help-row { border: 1px solid #3a2a6a; border-radius: 10px; padding: 10px 12px; background: rgba(20, 12, 40, 0.6); text-align: left; display: flex; flex-direction: column; gap: 4px; }
+.help-row b { color: #00f0ff; font-size: 14px; letter-spacing: 1px; }
+.help-row small { color: #cfc8ee; font-size: 12px; line-height: 1.5; }
+#retro-lanes { display: flex; gap: 10px; justify-content: center; }
+
 #cp-title { color: #00f0ff; letter-spacing: 4px; font-size: 26px; text-shadow: 0 0 16px rgba(0, 240, 255, 0.7); }
 .cp-delta { font-size: 34px; font-weight: 900; color: #05ffa1; text-shadow: 0 0 16px rgba(5, 255, 161, 0.7); }
 .cp-bank { font-size: 17px; color: #ff5c8a; }
