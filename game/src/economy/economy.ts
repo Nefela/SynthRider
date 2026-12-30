@@ -76,6 +76,11 @@ export class Economy {
     return volts;
   }
 
+  pendingVolts(voltRate: number): number {
+    const delta = this.score - this.lastCpScore;
+    return this.sessionVolts + Math.floor((delta / BAL.checkpoint.scorePerVolt) * voltRate);
+  }
+
   bank(): number {
     const v = this.sessionVolts;
     this.sessionVolts = 0;
