@@ -1,16 +1,35 @@
-import { BAL } from '../core/balance';
+import { BAL, VERSION } from '../core/balance';
 import type { Game } from '../core/game';
 import { STR } from '../i18n/strings';
 import { HUES, TRAILS, UPGRADES, upgradeCost } from '../garage/garage';
 import { PERKS } from '../perks/perks';
 import { questText, rerollCost } from '../quests/quests';
-import type { SaveData } from '../save/save';
+import { today, type SaveData } from '../save/save';
 
 const $ = (id: string): HTMLElement => document.getElementById(id)!;
 
+const TUNE_ROWS: { key: string; label: string; min: number; max: number; step: number }[] = [
+  { key: 'baseSpeed', label: 'Базовая скорость', min: 10, max: 40, step: 1 },
+  { key: 'maxSpeed', label: 'Макс. скорость', min: 30, max: 70, step: 1 },
+  { key: 'rampMul', label: 'Нарастание сложности ×', min: 0.3, max: 2.5, step: 0.1 },
+  { key: 'densityMul', label: 'Плотность трафика ×', min: 0.3, max: 2.5, step: 0.1 },
+  { key: 'nearMissGap', label: 'Порог near-miss (м)', min: 0.4, max: 2, step: 0.05 },
+  { key: 'checkpointInterval', label: 'Чекпоинт каждые (с)', min: 20, max: 120, step: 5 },
+  { key: 'scorePerVolt', label: 'Очков за 1 вольт', min: 30, max: 300, step: 10 },
+  { key: 'nitroCharge', label: 'Скорость набора нитро', min: 0.05, max: 0.5, step: 0.01 },
+  { key: 'nitroDuration', label: 'Длительность нитро (с)', min: 1, max: 8, step: 0.5 },
+  { key: 'comboDecay', label: 'Затухание комбо (с)', min: 2, max: 15, step: 1 },
+];
+
+const EVENT_NAMES: Record<string, string> = {
+  chase: '🚓 ПОГОНЯ — газуй!', rain: '🌧 ЛИВЕНЬ', fog: '🌫 ТУМАН', tunnel: '🚇 ТОННЕЛЬ',
+  roadworks: '🚧 РЕМОНТ ДОРОГИ', convoy: '🚑 КОРТЕЖ — уступи', rival: '🏁 СОПЕРНИК — обгони!',
+  golden: '✨ ЗОЛОТОЙ ЧАС ×2', wall: '🧱 КИРПИЧНАЯ СТЕНА',
+};
+
 export class UI {
   str = STR.ru;
-  private screens = ['boot', 'menu', 'checkpoint', 'perk', 'results', 'pause', 'garage', 'quests'];
+  private screens = ['boot', 'menu', 'checkpoint', 'perk', 'results', 'pause', 'garage', 'quests', 'settings', 'daily'];
   private hud = $('hud');
 
   show(id: string | null): void {
@@ -36,8 +55,50 @@ export class UI {
     $('hud-speed').textContent = this.str.kmh(g.speedKmh);
     $('hud-dist').textContent = this.str.meters(Math.floor(g.distance));
     $('nitro-fill').style.width = `${Math.round(g.nitro * 100)}%`;
-    $('nitro-wrap').classList.toggle('active', g.nitroActive);
+    $('btn-nitro').style.display = g.retro ? 'none' : '';
+    $('btn-nitro').classList.toggle('active', g.nitroActive);
+    $('btn-nitro').classList.toggle('ready', !g.nitroActive && g.nitro >= BAL.nitro.minManual && !g.retro);
     $('cpfill').style.width = `${Math.min(100, (g.cpTimer / BAL.checkpoint.interval) * 100)}%`;
+    const ev = $('hud-event');
+    const active = g.world.active;
+    if (active && !g.retro) {
+      ev.classList.remove('hidden');
+      ev.textContent = EVENT_NAMES[active.id] ?? active.id;
+    } else {
+      ev.classList.add('hidden');
+    }
+  }
+
+  setVersion(): void {
+    $('boot-version').textContent = `v${VERSION}`;
+    $('menu-version').textContent = `v${VERSION}`;
+  }
+
+  showSettings(save: SaveData): void {
+    const t = save.settings.tuning;
+    const rows = TUNE_ROWS.map((r) => {
+      const val = (t as unknown as Record<string, number>)[r.key];
+      return `<div class="set-row"><label>${r.label}</label>` +
+        `<input type="range" data-tune="${r.key}" min="${r.min}" max="${r.max}" step="${r.step}" value="${val}">` +
+        `<span class="set-val" data-val="${r.key}">${val}</span></div>`;
+    }).join('');
+    const vols =
+      `<div class="set-row"><label>Музыка</label><input type="range" data-vol="music" min="0" max="1" step="0.05" value="${save.settings.music}"><span class="set-val" data-val="music">${save.settings.music}</span></div>` +
+      `<div class="set-row"><label>Эффекты</label><input type="range" data-vol="sfx" min="0" max="1" step="0.05" value="${save.settings.sfx}"><span class="set-val" data-val="sfx">${save.settings.sfx}</span></div>` +
+      `<div class="set-row"><label>Вибрация</label><button class="toggle${save.settings.haptics ? ' on' : ''}" data-set="haptics">${save.settings.haptics ? 'ВКЛ' : 'ВЫКЛ'}</button></div>`;
+    $('settings-list').innerHTML = rows + vols;
+    this.show('settings');
+  }
+
+  showDaily(save: SaveData): void {
+    $('daily-info').innerHTML =
+      `<div class="daily-card">` +
+      `<p>📅 ${today()}</p>` +
+      `<p>Одинаковый трафик и события у всех игроков дня (сид от даты).</p>` +
+      `<p>Пресет: СТАНДАРТ · вольты <b class="good">×2</b></p>` +
+      `<p>Рекорд дня: <b class="best">${save.daily.best}</b></p>` +
+      `</div>`;
+    this.show('daily');
   }
 
   pulseCombo(): void {
