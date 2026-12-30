@@ -6,8 +6,9 @@ import { LocalSave, type SaveBackend, type SaveData } from '../save/save';
 import { computeMods, type Mods } from '../garage/garage';
 import { rollChoices, type PerkId } from '../perks/perks';
 import { applyRun, fillQuests, refillDone } from '../quests/quests';
-import { EventSystem, type EventId } from '../events/events';
+import { EventSystem } from '../events/events';
 import { RetroGame } from '../retro/retro';
+import { biomeOf, ghostXOf, voltRateOf } from './ghost';
 import type { GameEvents, Phase, RunResult } from './types';
 
 export interface RunStats {
@@ -44,7 +45,7 @@ export class Game {
   lastCpVolts = 0;
   crashT = 0;
   result: RunResult | null = null;
-  input = { steer: 0 as -1 | 0 | 1, dragTarget: null as number | null };
+  input = { axis: 0 };
 
   mods: Mods = computeMods({ handling: 0, nitro: 0, shield: 0, slipstream: 0, contracts: 0 });
   shield = false;
@@ -58,9 +59,12 @@ export class Game {
   isDaily = false;
   retro = false;
   retroState: RetroGame | null = null;
+  ghost = false;
+  ghostSamples: { d: number; x: number }[] | null = null;
+  private recSamples: { d: number; x: number }[] = [];
+  private recTimer = 0;
   atmosphere: Atmosphere = 'sunset';
   private atmoTimer = 40;
-  private laneIndex = 1;
   private lastSteer = 0;
   runStats: RunStats = { nearMisses: 0, distance: 0, nitroTime: 0, maxCombo: 1 };
   questFlash: { completed: number; gained: number } | null = null;
@@ -77,10 +81,14 @@ export class Game {
     applyTuning(this.save.settings.tuning);
   }
 
-  startRun(preset: PresetId, daily = false, retro = false): void {
+  startRun(preset: PresetId, daily = false, retro = false, ghost = false): void {
     this.preset = preset;
     this.isDaily = daily;
     this.retro = retro;
+    this.ghost = ghost;
+    this.ghostSamples = ghost && this.save.ghost ? this.save.ghost.samples : null;
+    this.recSamples = [];
+    this.recTimer = 0;
     this.retroState = retro ? new RetroGame(this.save.settings.retroLanes ?? 3) : null;
     this.rng = new Rng(daily ? dailySeed() : (Math.random() * 0x7fffffff) | 0);
     this.traffic = new Traffic(this.rng);
@@ -98,7 +106,6 @@ export class Game {
     this.slowmoT = 0;
     this.atmosphere = 'sunset';
     this.atmoTimer = 40;
-    this.laneIndex = 1;
     this.lastSteer = 0;
     this.runStats = { nearMisses: 0, distance: 0, nitroTime: 0, maxCombo: 1 };
     this.questFlash = null;
@@ -137,8 +144,9 @@ export class Game {
 
   private retroSim(dt: number): void {
     const r = this.retroState!;
-    if (this.input.steer !== 0 && this.input.steer !== this.lastSteer) r.move(this.input.steer);
-    this.lastSteer = this.input.steer;
+    const sign = this.input.axis > 0.3 ? 1 : this.input.axis < -0.3 ? -1 : 0;
+    if (sign !== 0 && sign !== this.lastSteer) r.move(sign);
+    this.lastSteer = sign;
     this.time += dt;
     this.speed = BAL.speed.base;
     this.distance += this.speed * dt;
@@ -164,21 +172,9 @@ export class Game {
 
     const limit = BAL.roadHalf - BAL.player.width / 2;
     const prevX = this.playerX;
-    if (this.retro) {
-      if (this.input.steer !== 0 && this.input.steer !== this.lastSteer) {
-        this.laneIndex = Math.max(0, Math.min(BAL.lanes - 1, this.laneIndex + this.input.steer));
-      }
-      this.lastSteer = this.input.steer;
-      const target = (this.laneIndex - 1) * BAL.laneWidth;
-      this.playerX += (target - this.playerX) * Math.min(1, 18 * dt);
-    } else if (this.input.dragTarget !== null) {
-      const lerp = this.world.raining && !this.perks.has('rainCoat') ? this.mods.dragLerp * 0.45 : this.mods.dragLerp;
-      this.playerX += (this.input.dragTarget - this.playerX) * Math.min(1, lerp * dt);
-    } else {
-      const steer = this.mods.steerSpeed * (this.world.raining && !this.perks.has('rainCoat') ? 0.7 : 1);
-      this.playerX += this.input.steer * steer * dt;
-      if (this.world.raining && !this.perks.has('rainCoat')) this.playerX += Math.sin(this.time * 3) * 0.4 * dt;
-    }
+    const steer = this.mods.steerSpeed * (this.world.raining && !this.perks.has('rainCoat') ? 0.7 : 1);
+    this.playerX += this.input.axis * steer * dt;
+    if (this.world.raining && !this.perks.has('rainCoat')) this.playerX += Math.sin(this.time * 3) * 0.4 * dt;
     this.playerX = Math.max(-limit, Math.min(limit, this.playerX));
     const v = (this.playerX - prevX) / dt;
     this.steerV += (v - this.steerV) * Math.min(1, 10 * dt);
@@ -246,6 +242,7 @@ export class Game {
     for (let i = 0; i < ev.nearMisses; i++) {
       if (!this.retro) this.economy.nearMiss();
       else this.economy.score += BAL.nearMiss.score;
+      this.slowmoT = Math.max(this.slowmoT, BAL.nearMiss.slowmo);
       this.events.nearMiss?.(this.playerX);
     }
     for (let i = 0; i < ev.overtakes; i++) {
@@ -261,6 +258,11 @@ export class Game {
     this.distance += this.speed * dt;
     this.runStats.distance = this.distance;
     this.runStats.maxCombo = Math.max(this.runStats.maxCombo, this.economy.comboMul);
+    this.recTimer += dt;
+    if (this.recTimer >= 0.15) {
+      this.recTimer = 0;
+      this.recSamples.push({ d: this.distance, x: this.playerX });
+    }
 
     if (ev.crashed && this.invulnT <= 0) {
       if (this.retro) {
@@ -286,8 +288,8 @@ export class Game {
         this.events.phoenix?.();
       } else if (this.perks.has('adrenaline') && !this.adrenalineUsed) {
         this.adrenalineUsed = true;
-        this.slowmoT = 1;
-        this.invulnT = 1.2;
+        this.slowmoT = 0.35;
+        this.invulnT = 0.6;
         this.events.adrenaline?.();
       } else {
         this.crash();
@@ -392,6 +394,9 @@ export class Game {
     });
     this.questFlash = q.completed.length > 0 ? { completed: q.completed.length, gained: q.gained } : null;
     refillDone(this.save, this.rng);
+    if (!this.retro && !this.ghost && this.recSamples.length > 10 && score > (this.save.ghost?.score ?? -1)) {
+      this.save.ghost = { preset: this.preset, score, samples: this.recSamples };
+    }
     this.result = {
       score,
       distance: Math.floor(this.distance),
@@ -412,6 +417,16 @@ export class Game {
   get night(): boolean {
     return this.atmosphere === 'night';
   }
-}
 
-export type { EventId };
+  get biome(): 'palms' | 'pines' | 'desert' {
+    return biomeOf(this);
+  }
+
+  ghostX(): number | null {
+    return ghostXOf(this);
+  }
+
+  voltRate(): number {
+    return voltRateOf(this);
+  }
+}
