@@ -183,7 +183,7 @@ export class AudioEngine {
     const chord = prog[bar % prog.length];
     const shift = KEY_SHIFTS[Math.floor(bar / BAL.music.keyChangeBars) % KEY_SHIFTS.length];
     const duck = this.duckFactor();
-    const vi = (arr: unknown[]): number => section % arr.length;
+    const vi = (arr: unknown[]): number => (section + Math.floor(bar / 4)) % arr.length;
 
     const cutoff =
       (g.cutoffBase + (g.cutoffOpen - g.cutoffBase) * inten) *
@@ -204,13 +204,14 @@ export class AudioEngine {
       this.scGain.gain.setValueAtTime(0.45, t);
       this.scGain.gain.linearRampToValueAtTime(1, t + sd * 1.8);
     }
+    if (inten > 0.5 && bar % 4 === 3 && step === 14) I.kick(ctx, this.musicSum, t, 0.6);
     const snare = g.snares[vi(g.snares)];
     if (hit(snare, step)) I.snare(ctx, this.musicSum, t, 0.42);
     const fillBar = bar % sectionBars === sectionBars - 1;
     if (fillBar && (step === 14 || step === 15)) I.snare(ctx, this.musicSum, t, 0.3);
 
     if (inten > 0.12 && hit(g.hats[vi(g.hats)], step)) {
-      I.hat(ctx, this.musicSum, t, false, step % 4 === 2 ? 0.3 : 0.18);
+      I.hat(ctx, this.musicSum, t, false, (step % 4 === 2 ? 0.3 : 0.18) * (bar % 2 === 0 ? 1 : 0.85));
     }
     if (inten > 0.4 && hit(g.ohats[vi(g.ohats)], step)) I.hat(ctx, this.musicSum, t, true, 0.22);
 
@@ -226,7 +227,8 @@ export class AudioEngine {
     if (g.arps.length > 0 && inten > arpGate) {
       const a = g.arps[vi(g.arps)][step];
       if (a !== null && a !== undefined) {
-        I.pluck(ctx, this.arpBus, t, chord[a % chord.length] + 12 + shift, 0.13, 'square', 0.2);
+        const oct = (Math.floor(bar / BAL.music.progressionBars) % 2) * 12;
+        I.pluck(ctx, this.arpBus, t, chord[a % chord.length] + 12 + oct + shift, 0.13, 'square', 0.2);
       }
     }
     const leadGate = 0.62 - Math.min(0.2, section * 0.03);
