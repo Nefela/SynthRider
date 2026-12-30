@@ -1,4 +1,4 @@
-import { BAL, type PresetId } from './core/balance';
+import { BAL, defaultTuning, type PresetId } from './core/balance';
 import { Game } from './core/game';
 import { Input } from './input/input';
 import { Renderer } from './render/renderer';
@@ -7,6 +7,7 @@ import { UI } from './ui/ui';
 import { AudioEngine } from './audio/engine';
 import type { GenreId } from './audio/genres';
 import { Capacitor } from '@capacitor/core';
+import { App } from '@capacitor/app';
 import { StatusBar } from '@capacitor/status-bar';
 import { haptic, setHapticsEnabled } from './native/haptics';
 import { rerollQuest } from './quests/quests';
@@ -65,6 +66,29 @@ game.events = {
     fx.doFlash('#ffffff', 0.4);
     fx.shake(10);
   },
+  eventStart: (id) => {
+    audio.eventStinger(id);
+    if (id === 'chase') audio.sirenStart();
+    fx.doFlash(id === 'golden' ? '#ffd319' : '#b967ff', 0.2);
+    haptic('nitro');
+  },
+  eventEnd: (id) => {
+    if (id === 'chase') audio.sirenStop();
+  },
+  chaseCaught: () => {
+    fx.doFlash('#ff2975', 0.4);
+    fx.shake(14);
+    audio.crash();
+    haptic('crash');
+  },
+  chaseEscaped: () => {
+    fx.doFlash('#05ffa1', 0.3);
+    audio.checkpoint();
+  },
+  rivalPassed: () => {
+    fx.doFlash('#ffd319', 0.35);
+    audio.checkpoint();
+  },
 };
 
 const $ = (id: string): HTMLElement => document.getElementById(id)!;
@@ -73,17 +97,29 @@ let selectedPreset: PresetId = 'standard';
 function enterMenu(): void {
   game.phase = 'menu';
   audio.engineStop();
+  audio.sirenStop();
+  audio.setRetro(false);
   audio.setPaused(false);
   ui.menuBalance(game.save.garageVolts);
   ui.show('menu');
   ui.setHudVisible(false);
 }
 
-function startRun(p: PresetId, daily = false): void {
-  game.startRun(p, daily);
+function startRun(p: PresetId, daily = false, retro = false): void {
+  game.startRun(p, daily, retro);
+  audio.setRetro(retro);
   audio.engineStart();
   ui.show(null);
   ui.setHudVisible(true);
+}
+
+function backgroundPause(): void {
+  audio.setPaused(true);
+  audio.sirenStop();
+  if (game.phase === 'running') {
+    game.pause();
+    ui.show('pause');
+  }
 }
 
 $('boot').addEventListener('pointerdown', () => {
@@ -93,6 +129,18 @@ $('boot').addEventListener('pointerdown', () => {
   if (Capacitor.isNativePlatform()) void StatusBar.hide();
   enterMenu();
 });
+
+if (Capacitor.isNativePlatform()) {
+  void App.addListener('appStateChange', ({ isActive }) => {
+    if (!isActive) backgroundPause();
+    else if (game.phase !== 'paused') audio.setPaused(false);
+  });
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) backgroundPause();
+  else if (game.phase !== 'paused') audio.setPaused(false);
+});
+
 for (const btn of document.querySelectorAll<HTMLButtonElement>('.preset')) {
   btn.addEventListener('click', () => {
     selectedPreset = btn.dataset.preset as PresetId;
@@ -110,6 +158,10 @@ for (const btn of document.querySelectorAll<HTMLButtonElement>('.genre')) {
   });
 }
 $('btn-start').addEventListener('click', () => startRun(selectedPreset));
+$('btn-nitro').addEventListener('pointerdown', (e) => {
+  e.stopPropagation();
+  game.requestNitro();
+});
 $('btn-pause').addEventListener('click', () => {
   game.pause();
   audio.setPaused(true);
@@ -126,13 +178,50 @@ $('btn-continue').addEventListener('click', () => {
   game.continueRun();
   ui.show(null);
 });
-$('btn-retry').addEventListener('click', () => startRun(game.preset, game.isDaily));
+$('btn-retry').addEventListener('click', () => startRun(game.preset, game.isDaily, game.retro));
 $('btn-menu').addEventListener('click', () => enterMenu());
 $('btn-garage').addEventListener('click', () => ui.showGarage(game.save));
 $('btn-quests').addEventListener('click', () => ui.showQuests(game.save));
-$('btn-daily').addEventListener('click', () => startRun('standard', true));
+$('btn-daily').addEventListener('click', () => ui.showDaily(game.save));
+$('btn-daily-start').addEventListener('click', () => startRun('standard', true));
+$('btn-daily-back').addEventListener('click', () => enterMenu());
+$('btn-retro').addEventListener('click', () => startRun('standard', false, true));
+$('btn-settings').addEventListener('click', () => ui.showSettings(game.save));
+$('btn-settings-back').addEventListener('click', () => enterMenu());
 $('btn-garage-back').addEventListener('click', () => enterMenu());
 $('btn-quests-back').addEventListener('click', () => enterMenu());
+
+$('btn-settings-reset').addEventListener('click', () => {
+  game.save.settings.tuning = defaultTuning();
+  game.applySettings();
+  game.backend.save(game.save);
+  ui.showSettings(game.save);
+});
+$('settings-list').addEventListener('input', (e) => {
+  const t = e.target as HTMLInputElement;
+  const val = Number(t.value);
+  if (t.dataset.tune) {
+    (game.save.settings.tuning as unknown as Record<string, number>)[t.dataset.tune] = val;
+    game.applySettings();
+    const span = document.querySelector(`[data-val="${t.dataset.tune}"]`);
+    if (span) span.textContent = String(val);
+  } else if (t.dataset.vol) {
+    (game.save.settings as unknown as Record<string, number>)[t.dataset.vol] = val;
+    audio.setVolumes(game.save.settings.music, game.save.settings.sfx);
+    const span = document.querySelector(`[data-val="${t.dataset.vol}"]`);
+    if (span) span.textContent = String(val);
+  }
+  game.backend.save(game.save);
+});
+$('settings-list').addEventListener('click', (e) => {
+  const tg = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-set="haptics"]');
+  if (tg) {
+    game.save.settings.haptics = !game.save.settings.haptics;
+    setHapticsEnabled(game.save.settings.haptics);
+    game.backend.save(game.save);
+    ui.showSettings(game.save);
+  }
+});
 
 $('garage-upgrades').addEventListener('click', (e) => {
   const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('.buy');
@@ -190,13 +279,6 @@ $('perk-cards').addEventListener('click', (e) => {
   ui.show(null);
 });
 
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden && game.phase === 'running') {
-    game.pause();
-    audio.setPaused(true);
-    ui.show('pause');
-  }
-});
 window.addEventListener('resize', () => renderer.resize());
 
 const STEP = 1 / 120;
@@ -226,6 +308,7 @@ function frame(now: number): void {
     game.update(dtReal);
   }
 
+  audio.setMuffle(game.world.muffle);
   const speedNorm = Math.max(0, Math.min(1,
     (game.speed - BAL.speed.base) / (BAL.speed.max * BAL.nitro.speedMul - BAL.speed.base)));
   let inten = 0.12;
@@ -242,6 +325,7 @@ function frame(now: number): void {
   if (game.phase !== prevPhase) {
     if (game.phase === 'results') {
       audio.engineStop();
+      audio.sirenStop();
       ui.showResults(game);
       ui.setHudVisible(false);
     } else if (game.phase === 'menu') {
@@ -268,6 +352,7 @@ function frame(now: number): void {
   requestAnimationFrame(frame);
 }
 
+ui.setVersion();
 ui.show('boot');
 requestAnimationFrame(frame);
 
@@ -276,7 +361,7 @@ declare global {
     __game: {
       game: Game;
       fx: Fx;
-      start: (p: PresetId) => void;
+      start: (p: PresetId, daily?: boolean, retro?: boolean) => void;
       forceCrash: () => void;
       forceCheckpoint: () => void;
     };
