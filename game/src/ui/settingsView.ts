@@ -13,6 +13,12 @@ export const TUNE_ROWS: { key: string; label: string; min: number; max: number; 
   { key: 'comboDecay', label: 'Затухание комбо (с)', min: 2, max: 15, step: 1 },
 ];
 
+export const RETRO_ROWS: { key: string; label: string; min: number; max: number; step: number }[] = [
+  { key: 'retroScoreStep', label: 'Шаг очков для ускорения', min: 20, max: 500, step: 10 },
+  { key: 'retroSpeedGain', label: 'Прирост скорости машин / шаг', min: 0, max: 0.2, step: 0.01 },
+  { key: 'retroWallGain', label: 'Прирост скорости ограждения / шаг', min: 0, max: 0.2, step: 0.01 },
+];
+
 export const EVENT_NAMES: Record<string, string> = {
   chase: '🚓 ПОГОНЯ — газуй!', rain: '🌧 ЛИВЕНЬ', fog: '🌫 ТУМАН', tunnel: '🚇 ТОННЕЛЬ',
   roadworks: '🚧 РЕМОНТ ДОРОГИ', convoy: '🚑 КОРТЕЖ — уступи', rival: '🏁 СОПЕРНИК — обгони!',
@@ -49,6 +55,16 @@ export function buildSettingsHTML(save: SaveData, tips: Record<string, string>):
     `<div class="cos-row"><span>${EVENT_LABEL[id] ?? id}</span>` +
     `<button class="toggle${s.eventsEnabled[id] !== false ? ' on' : ''}" data-event="${id}">${s.eventsEnabled[id] !== false ? 'ВКЛ' : 'ВЫКЛ'}</button></div>`,
   ).join('');
+  const retroRows = RETRO_ROWS.map((r) => {
+    const val = (t as unknown as Record<string, number>)[r.key];
+    return `<div class="set-row"><label>${r.label} ${tip(r.key)}</label>` +
+      `<input type="range" data-tune="${r.key}" min="${r.min}" max="${r.max}" step="${r.step}" value="${val}">` +
+      `<span class="set-val" data-val="${r.key}">${val}</span></div>` + tipRow(r.key);
+  }).join('');
+  const retroLanes =
+    `<div class="set-row"><label>Полосы ${tip('retroLanes')}</label>` +
+    `<button class="toggle" data-set="retroLanes">${s.retroLanes ?? 3}</button></div>` + tipRow('retroLanes');
   return rows + extra + `<h3 class="screen-sub">СОБЫТИЯ</h3>` +
-    slider('eventRateMul', 'Частота событий ×') + slider('eventStrengthMul', 'Сила влияния ×') + toggles;
+    slider('eventRateMul', 'Частота событий ×') + slider('eventStrengthMul', 'Сила влияния ×') + toggles +
+    `<h3 class="screen-sub">РЕТРО 1999</h3>` + retroRows + retroLanes;
 }
