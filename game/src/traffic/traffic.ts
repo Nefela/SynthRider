@@ -71,6 +71,7 @@ export class Traffic {
     }
 
     this.cars = this.cars.filter((c) => c.z > T.removeZ);
+    this.follow();
 
     this.waveAccum -= playerSpeed * dt;
     if (this.waveAccum <= 0) {
@@ -78,6 +79,21 @@ export class Traffic {
       this.waveAccum = (T.waveGapBase + playerSpeed * T.waveGapSpeed) / Math.max(0.3, density);
     }
     return ev;
+  }
+
+  private follow(): void {
+    for (let lane = 0; lane < BAL.lanes; lane++) {
+      const cs = this.cars.filter((c) => c.lane === lane).sort((a, b) => b.z - a.z);
+      for (let i = 1; i < cs.length; i++) {
+        const lead = cs[i - 1];
+        const fol = cs[i];
+        const minZ = lead.z - (lead.l + fol.l) / 2 - 2;
+        if (fol.z > minZ) {
+          fol.z = minZ;
+          fol.speed = Math.min(fol.speed, lead.speed);
+        }
+      }
+    }
   }
 
   private laneClear(lane: number, z: number, margin: number, excludeId = 0): boolean {
@@ -89,7 +105,9 @@ export class Traffic {
   private spawnWave(density: number): void {
     const T = BAL.traffic;
     const z = T.spawnZ + this.rng.range(0, 12);
-    const freeLane = this.rng.int(BAL.lanes);
+    const clearLanes = [0, 1, 2].filter((l) => this.laneClear(l, z, 20));
+    if (clearLanes.length === 0) return;
+    const freeLane = this.rng.pick(clearLanes);
     const isWall = this.rng.chance(T.wallChance * density);
     const others = [0, 1, 2].filter((l) => l !== freeLane);
     const twoProb = Math.min(0.6, 0.35 * density);
@@ -124,11 +142,13 @@ export class Traffic {
     this.cars.push(c);
   }
 
-  spawnConvoy(): void {
+  spawnConvoy(playerSpeed: number): void {
     const lane = this.rng.int(BAL.lanes);
     const z = BAL.traffic.spawnZ;
     for (let i = 0; i < 3; i++) {
-      this.cars.push(this.makeCar('emergency', lane, z + i * 12));
+      const c = this.makeCar('emergency', lane, z + i * 14);
+      c.speed = playerSpeed * 0.6;
+      this.cars.push(c);
     }
   }
 
