@@ -185,7 +185,19 @@ $('btn-quests').addEventListener('click', () => ui.showQuests(game.save));
 $('btn-daily').addEventListener('click', () => ui.showDaily(game.save));
 $('btn-daily-start').addEventListener('click', () => startRun('standard', true));
 $('btn-daily-back').addEventListener('click', () => enterMenu());
-$('btn-retro').addEventListener('click', () => startRun('standard', false, true));
+$('btn-retro').addEventListener('click', () => ui.showRetro(game.save));
+$('btn-retro-start').addEventListener('click', () => startRun('standard', false, true));
+$('btn-retro-back').addEventListener('click', () => enterMenu());
+$('btn-help').addEventListener('click', () => ui.showHelp());
+$('btn-help-back').addEventListener('click', () => enterMenu());
+for (const btn of document.querySelectorAll<HTMLButtonElement>('#retro-lanes .preset')) {
+  btn.addEventListener('click', () => {
+    game.save.settings.retroLanes = Number(btn.dataset.lanes);
+    game.backend.save(game.save);
+    audio.click();
+    ui.showRetro(game.save);
+  });
+}
 $('btn-settings').addEventListener('click', () => ui.showSettings(game.save));
 $('btn-settings-back').addEventListener('click', () => enterMenu());
 $('btn-garage-back').addEventListener('click', () => enterMenu());
