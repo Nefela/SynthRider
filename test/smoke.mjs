@@ -71,8 +71,11 @@ check('checkpoint opens', cp.phase === 'checkpoint', JSON.stringify(cp));
 await page.screenshot({ path: SHOTS + '05-checkpoint.png' });
 
 await page.click('#btn-continue');
-await page.waitForTimeout(300);
-check('continue resumes', await page.evaluate(() => window.__game.game.phase) === 'running');
+await page.waitForTimeout(200);
+check('continue offers perk', await page.evaluate(() => window.__game.game.phase) === 'perk');
+await page.click('.perk-card');
+await page.waitForTimeout(200);
+check('perk pick resumes', await page.evaluate(() => window.__game.game.phase) === 'running');
 
 const beforeCrash = await page.evaluate(() => ({
   volts: window.__game.game.economy.sessionVolts,
@@ -137,13 +140,62 @@ const nm = await page.evaluate(() => ({
 }));
 check('near-miss registers combo', nm.combo >= 1, JSON.stringify(nm));
 
+await page.evaluate(() => window.__game.game.quit());
+await page.waitForTimeout(200);
+await page.evaluate(() => { const g = window.__game.game; g.save.garageVolts = 500; g.backend.save(g.save); });
+await page.click('#btn-garage');
+await page.waitForTimeout(150);
+check('garage opens', await page.isVisible('#garage'));
+const up0 = await page.evaluate(() => window.__game.game.save.upgrades.handling);
+await page.click('.buy[data-up="handling"]');
+const up1 = await page.evaluate(() => ({ lvl: window.__game.game.save.upgrades.handling, volts: window.__game.game.save.garageVolts }));
+check('upgrade purchased', up1.lvl === up0 + 1 && up1.volts < 500, JSON.stringify(up1));
+await page.screenshot({ path: SHOTS + '10-garage.png' });
+await page.click('#btn-garage-back');
+await page.click('#btn-quests');
+await page.waitForTimeout(150);
+const qCount = await page.evaluate(() => document.querySelectorAll('.quest').length);
+check('3 quest slots', qCount === 3);
+const qBefore = await page.evaluate(() => ({ tpl: window.__game.game.save.quests[0].tpl, volts: window.__game.game.save.garageVolts }));
+await page.click('.reroll[data-slot="0"]');
+const qAfter = await page.evaluate(() => ({ tpl: window.__game.game.save.quests[0].tpl, volts: window.__game.game.save.garageVolts }));
+check('quest reroll costs volts', qAfter.volts < qBefore.volts, JSON.stringify({ qBefore, qAfter }));
+await page.screenshot({ path: SHOTS + '11-quests.png' });
+await page.click('#btn-quests-back');
+await page.click('#btn-start');
+await page.waitForTimeout(600);
+await page.evaluate(() => { window.__game.game.economy.score += 1000; });
+await page.evaluate(() => window.__game.forceCheckpoint());
+await page.click('#btn-continue');
+await page.waitForTimeout(150);
+check('perk choice shown', await page.isVisible('#perk'));
+const perkCount = await page.evaluate(() => document.querySelectorAll('.perk-card').length);
+check('3 perk choices', perkCount === 3);
+await page.screenshot({ path: SHOTS + '12-perks.png' });
+await page.evaluate(() => { window.__game.game.grantPerk('insurance'); });
+await page.click('.perk-card');
+await page.waitForTimeout(150);
+const insured = await page.evaluate(() => ({ phase: window.__game.game.phase, perks: window.__game.game.perks.size, volts: window.__game.game.economy.sessionVolts, garage: window.__game.game.save.garageVolts }));
+check('perk picked, run resumed', insured.phase === 'running' && insured.perks >= 1);
+await page.evaluate(() => window.__game.forceCrash());
+await page.waitForTimeout(1800);
+const ins = await page.evaluate(() => ({ banked: window.__game.game.result.banked, burned: window.__game.game.result.burned, garage: window.__game.game.save.garageVolts }));
+check('insurance keeps half on crash', ins.banked === Math.floor(insured.volts / 2) && ins.burned === insured.volts - ins.banked, JSON.stringify({ insured, ins }));
+await page.click('#btn-menu');
+await page.click('#btn-daily');
+await page.waitForTimeout(400);
+check('daily run starts', await page.evaluate(() => window.__game.game.isDaily && window.__game.game.phase === 'running'));
+await page.evaluate(() => window.__game.game.quit());
+await page.waitForTimeout(200);
+
 await page.setViewportSize({ width: 844, height: 390 });
 await page.waitForTimeout(600);
 await page.screenshot({ path: SHOTS + '09-landscape.png' });
 check('landscape renders', true);
 
 const persist = await page.evaluate(() => JSON.parse(localStorage.getItem('synthrider.save.v1')).garageVolts);
-check('save persisted', persist === postBank.garage, `localStorage=${persist}`);
+const curVolts = await page.evaluate(() => window.__game.game.save.garageVolts);
+check('save persisted', persist === curVolts, `localStorage=${persist}`);
 
 await browser.close();
 const failed = results.filter((r) => !r.ok);
