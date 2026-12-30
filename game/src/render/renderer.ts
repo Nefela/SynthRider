@@ -3,6 +3,7 @@ import type { Game } from '../core/game';
 import type { Fx } from './fx';
 import { RetroGame } from '../retro/retro';
 import { drawCar } from './cars';
+import { drawProps } from './props';
 
 interface Proj { sx: number; sy: number; scale: number }
 
@@ -96,7 +97,7 @@ export class Renderer {
     this.drawSky(horizon, pal);
     this.drawGround(horizon, travel, pal, drawDist);
     this.drawRoad(horizon, travel, pal, drawDist);
-    this.drawPalms(horizon, travel);
+    this.drawPropsCall(g, horizon, travel);
 
     const cars = [...g.traffic.cars].sort((a, b) => b.z - a.z);
     for (const c of cars) {
@@ -115,6 +116,16 @@ export class Renderer {
     const cos = g.save.cosmetics;
     const pp = this.project(g.playerX, 0, horizon);
     const ppw = pp.scale * BAL.player.width * (w / 2);
+    if (g.ghost) {
+      const gx = g.ghostX();
+      if (gx !== null) {
+        const gp = this.project(gx, 0, horizon);
+        ctx.save();
+        ctx.globalAlpha = 0.35;
+        drawCar(ctx, gp.sx, gp.sy, ppw, 'sedan', 185, true, g.time, BAL.player.length / BAL.player.width, false);
+        ctx.restore();
+      }
+    }
     if (cos.trail > 0 && g.phase === 'running') {
       const tl = g.distance % 12;
       ctx.strokeStyle = `hsla(${cos.hue},100%,60%,0.5)`;
@@ -347,36 +358,8 @@ export class Renderer {
     }
   }
 
-  private drawPalms(horizon: number, travel: number): void {
-    const { ctx } = this;
-    for (let k = 0; k < 7; k++) {
-      const z = k * 45 - (travel % 45) + 8;
-      if (z < 2) continue;
-      for (const side of [-1, 1]) {
-        const p = this.project(side * (BAL.roadHalf + 3.2), z, horizon);
-        const s = p.scale * this.h;
-        if (s < 4) continue;
-        ctx.strokeStyle = '#0a0518';
-        ctx.lineWidth = Math.max(1, s * 0.045);
-        ctx.beginPath();
-        ctx.moveTo(p.sx, p.sy);
-        ctx.quadraticCurveTo(p.sx + side * s * 0.05, p.sy - s * 0.5, p.sx + side * s * 0.1, p.sy - s * 0.85);
-        ctx.stroke();
-        const tx = p.sx + side * s * 0.1;
-        const ty = p.sy - s * 0.85;
-        ctx.lineWidth = Math.max(1, s * 0.03);
-        for (let f = 0; f < 5; f++) {
-          const a = -Math.PI * 0.15 - (f * Math.PI * 0.7) / 4;
-          ctx.beginPath();
-          ctx.moveTo(tx, ty);
-          ctx.quadraticCurveTo(
-            tx + Math.cos(a) * s * 0.22, ty + Math.sin(a) * s * 0.18 - s * 0.06,
-            tx + Math.cos(a) * s * 0.34, ty + Math.sin(a) * s * 0.3,
-          );
-          ctx.stroke();
-        }
-      }
-    }
+  private drawPropsCall(g: Game, horizon: number, travel: number): void {
+    drawProps(this.ctx, (x, z) => this.project(x, z, horizon), g, horizon, travel, this.h);
   }
 
   private drawSpeedlines(): void {
@@ -423,9 +406,10 @@ export class Renderer {
       ctx.strokeRect(x + 2, y + 2, cell - 4, cell - 4);
     };
     for (let row = 0; row < r.rows; row++) {
-      if (row % 5 === 4) continue;
-      block(-1, row);
-      block(r.innerCols, row);
+      if ((row + r.wallOffset) % 5 < 3) {
+        block(-1, row);
+        block(r.innerCols, row);
+      }
     }
     for (const e of r.enemies) {
       for (const [c, row] of RetroGame.cells(e.lane, e.row)) {
