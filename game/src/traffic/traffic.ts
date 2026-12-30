@@ -19,7 +19,7 @@ export class Traffic {
     this.waveAccum = 30;
   }
 
-  update(dt: number, playerSpeed: number, playerX: number, density: number): TrafficEvents {
+  update(dt: number, playerSpeed: number, playerX: number, density: number, gapMul = 1): TrafficEvents {
     const ev: TrafficEvents = { crashed: false, nearMisses: 0, overtakes: 0, drafting: false };
     const P = BAL.player;
     const T = BAL.traffic;
@@ -44,7 +44,7 @@ export class Traffic {
       if (!c.passed && c.z + c.l / 2 < -P.length / 2) {
         c.passed = true;
         const gap = Math.abs(c.x - playerX) - (c.w + P.width) / 2;
-        if (gap < BAL.nearMiss.gap) ev.nearMisses++;
+        if (gap < BAL.nearMiss.gap * gapMul) ev.nearMisses++;
         else ev.overtakes++;
       }
       if (

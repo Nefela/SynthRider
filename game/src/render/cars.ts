@@ -10,6 +10,7 @@ export function drawCar(
   isPlayer: boolean,
   blink: number,
   ratio: number,
+  underglow = true,
 ): void {
   if (pxw < 2) return;
   const pxh = pxw * ratio * 0.62;
@@ -27,12 +28,14 @@ export function drawCar(
     return;
   }
 
-  const glow = isPlayer ? '#00f0ff' : `hsl(${hue},100%,65%)`;
+  const glow = isPlayer ? `hsl(${hue},100%,65%)` : `hsl(${hue},100%,65%)`;
   ctx.save();
-  ctx.fillStyle = isPlayer ? 'rgba(0,240,255,0.30)' : `hsla(${hue},100%,60%,0.22)`;
-  ctx.beginPath();
-  ctx.ellipse(sx, sy + pxh * 0.04, pxw * 0.62, pxh * 0.16, 0, 0, Math.PI * 2);
-  ctx.fill();
+  if (underglow) {
+    ctx.fillStyle = `hsla(${hue},100%,60%,${isPlayer ? 0.3 : 0.22})`;
+    ctx.beginPath();
+    ctx.ellipse(sx, sy + pxh * 0.04, pxw * 0.62, pxh * 0.16, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   const body = ctx.createLinearGradient(x, y, x, y + pxh);
   if (isPlayer) {
