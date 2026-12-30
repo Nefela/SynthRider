@@ -15,6 +15,7 @@
   <div class="rh-half"><span>ЖМИ СЛЕВА<br>ПОВОРОТ ВЛЕВО</span></div>
   <div class="rh-half"><span>ЖМИ СПРАВА<br>ПОВОРОТ ВПРАВО</span></div>
 </div>
+
 <div id="hud" class="hidden">
   <div id="cpbar"><div id="cpfill"></div></div>
   <div class="hud-top">
@@ -31,12 +32,14 @@
     <div id="hud-dist">0 м</div>
   </div>
 </div>
+
 <div id="boot" class="screen">
   <h1 class="logo">SYNTH<span>RIDER</span></h1>
   <p class="tagline">неоновый гонщик в трафике</p>
   <p class="tap-hint">ТАПНИ, ЧТОБЫ НАЧАТЬ</p>
   <p class="version" id="boot-version"></p>
 </div>
+
 <div id="menu" class="screen hidden">
   <h1 class="logo small">SYNTH<span>RIDER</span></h1>
   <div id="menu-balance">⚡ 0</div>
@@ -46,9 +49,12 @@
     <button class="preset" data-preset="hardcore">ХАРДКОР<small>быстро · ×1.5⚡</small></button>
   </div>
   <div id="genres">
-    <button class="genre selected" data-genre="synthwave">СИНТВЕЙВ</button>
-    <button class="genre" data-genre="phonk">ФОНК</button>
-    <button class="genre" data-genre="dnb">ДРАМ-Н-БЕЙС</button>
+    <select id="genre-select" class="genre-select" aria-label="жанр музыки">
+      <option value="synthwave">СИНТВЕЙВ</option>
+      <option value="phonk">ФОНК</option>
+      <option value="dnb">ДРАМ-Н-БЕЙС</option>
+      <option value="techno">ТЕХНО</option>
+    </select>
   </div>
   <div id="menu-nav">
     <button id="btn-garage" class="nav">ГАРАЖ</button>
@@ -60,9 +66,10 @@
     <button id="btn-help" class="nav">СПРАВКА</button>
   </div>
   <button id="btn-start" class="big">ПОЕХАЛИ</button>
-  <p class="hint">джойстик или тапы в нижней трети · ТОРМОЗ и НИТРО — кнопки, можно вторым пальцем</p>
+  <p class="hint">удерживай край экрана — плавное смещение · свайп — вести машину · кнопка NITRO — буст</p>
   <p class="version" id="menu-version"></p>
 </div>
+
 <div id="garage" class="screen hidden">
   <h2 class="screen-title">ГАРАЖ</h2>
   <div id="garage-balance" class="balance">⚡ 0</div>
@@ -71,25 +78,51 @@
   <div id="garage-cosmetics"></div>
   <button id="btn-garage-back" class="big ghost">НАЗАД</button>
 </div>
+
 <div id="quests" class="screen hidden">
   <h2 class="screen-title">ЗАДАНИЯ</h2>
   <p class="hint">награда зачисляется сразу · реролл за вольты (цена растёт ×2 за день)</p>
   <div id="quests-list"></div>
   <button id="btn-quests-back" class="big ghost">НАЗАД</button>
 </div>
+
 <div id="settings" class="screen hidden">
   <h2 class="screen-title">НАСТРОЙКИ</h2>
-  <p class="hint">тюнинг сложности и экономики · «?» — подсказка · сохраняется автоматически</p>
+  <p class="hint">тюнинг сложности и экономики · сохраняется автоматически</p>
   <div id="settings-list"></div>
   <button id="btn-settings-reset" class="big ghost">ПО УМОЛЧАНИЮ</button>
   <button id="btn-settings-back" class="big">НАЗАД</button>
 </div>
+
 <div id="daily" class="screen hidden">
   <h2 class="screen-title">ЗАЕЗД ДНЯ</h2>
   <div id="daily-info"></div>
   <button id="btn-daily-start" class="big risk">СТАРТ ДЕЙЛИ</button>
   <button id="btn-daily-back" class="big ghost">НАЗАД</button>
 </div>
+
+<div id="perk" class="screen hidden">
+  <h2 class="screen-title">ВЫБЕРИ ПЕРК</h2>
+  <p class="hint">едешь дальше — все незачисленные вольты под риском</p>
+  <div id="perk-cards"></div>
+</div>
+
+<div id="checkpoint" class="screen hidden">
+  <h2 id="cp-title">ЧЕКПОИНТ 1</h2>
+  <p id="cp-delta" class="cp-delta">+0 ⚡</p>
+  <p id="cp-bank" class="cp-bank">под риском: 0 ⚡</p>
+  <button id="btn-bank" class="big safe">ЗАБРАТЬ И ВЫЙТИ</button>
+  <button id="btn-continue" class="big risk">ЕХАТЬ ДАЛЬШЕ →</button>
+  <p class="hint">разобьёшься — все незачисленные вольты сгорят</p>
+</div>
+
+<div id="results" class="screen hidden">
+  <h2 id="res-title">ЗАЕЗД ОКОНЧЕН</h2>
+  <div id="res-stats"></div>
+  <button id="btn-retry" class="big">ЕЩЁ ЗАЕЗД</button>
+  <button id="btn-menu" class="big ghost">В МЕНЮ</button>
+</div>
+
 <div id="retro" class="screen hidden">
   <h2 class="screen-title">РЕТРО 1999</h2>
   <p class="hint">как в Brick Game 9999-в-1: квадратики, рывковое движение, ДТП при пересечении клеток</p>
@@ -100,40 +133,27 @@
   <button id="btn-retro-start" class="big">ИГРАТЬ</button>
   <button id="btn-retro-back" class="big ghost">НАЗАД</button>
 </div>
+
 <div id="help" class="screen hidden">
   <h2 class="screen-title">ПРАВИЛА И СОБЫТИЯ</h2>
   <div id="help-list"></div>
   <button id="btn-help-back" class="big ghost">НАЗАД</button>
 </div>
-<div id="perk" class="screen hidden">
-  <h2 class="screen-title">ВЫБЕРИ ПЕРК</h2>
-  <p class="hint">едешь дальше — все незачисленные вольты под риском</p>
-  <div id="perk-cards"></div>
-</div>
-<div id="checkpoint" class="screen hidden">
-  <h2 id="cp-title">ЧЕКПОИНТ 1</h2>
-  <p id="cp-delta" class="cp-delta">+0 ⚡</p>
-  <p id="cp-bank" class="cp-bank">под риском: 0 ⚡</p>
-  <button id="btn-bank" class="big safe">ЗАБРАТЬ И ВЫЙТИ</button>
-  <button id="btn-continue" class="big risk">ЕХАТЬ ДАЛЬШЕ →</button>
-  <p class="hint">разобьёшься — все незачисленные вольты сгорят</p>
-</div>
-<div id="results" class="screen hidden">
-  <h2 id="res-title">ЗАЕЗД ОКОНЧЕН</h2>
-  <div id="res-stats"></div>
-  <button id="btn-retry" class="big">ЕЩЁ ЗАЕЗД</button>
-  <button id="btn-menu" class="big ghost">В МЕНЮ</button>
-</div>
+
 <div id="pause" class="screen hidden">
   <h2>ПАУЗА</h2>
   <div id="genres-pause">
-    <button class="genre selected" data-genre="synthwave">СИНТВЕЙВ</button>
-    <button class="genre" data-genre="phonk">ФОНК</button>
-    <button class="genre" data-genre="dnb">ДРАМ-Н-БЕЙС</button>
+    <select id="genre-select-pause" class="genre-select" aria-label="жанр музыки">
+      <option value="synthwave">СИНТВЕЙВ</option>
+      <option value="phonk">ФОНК</option>
+      <option value="dnb">ДРАМ-Н-БЕЙС</option>
+      <option value="techno">ТЕХНО</option>
+    </select>
   </div>
   <button id="btn-resume" class="big">ПРОДОЛЖИТЬ</button>
   <button id="btn-quit" class="big ghost">ВЫЙТИ В МЕНЮ</button>
 </div>
+
 <script type="module" src="/src/main.ts"></script>
 </body>
 </html>
