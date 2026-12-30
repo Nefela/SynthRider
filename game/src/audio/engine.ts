@@ -1,7 +1,9 @@
 import { GENRES, hit, type GenreDef, type GenreId } from './genres';
 import * as I from './instruments';
+import { BAL } from '../core/balance';
 
 const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
+const KEY_SHIFTS = [0, 3, 5, 2];
 
 export class AudioEngine {
   private ctx: AudioContext | null = null;
@@ -17,8 +19,11 @@ export class AudioEngine {
   private analyser!: AnalyserNode;
   private engineOsc: OscillatorNode | null = null;
   private engineSub: OscillatorNode | null = null;
+  private sirenOsc: OscillatorNode | null = null;
+  private sirenGain: GainNode | null = null;
 
   genre: GenreId = 'synthwave';
+  retro = false;
   private pendingGenre: GenreId | null = null;
   private step = 0;
   private bar = 0;
@@ -108,6 +113,10 @@ export class AudioEngine {
     this.pendingGenre = id;
   }
 
+  setRetro(v: boolean): void {
+    this.retro = v;
+  }
+
   setIntensity(v: number): void {
     this.targetIntensity = clamp01(v);
   }
@@ -146,7 +155,8 @@ export class AudioEngine {
       const g = GENRES[this.genre];
       const sd = 60 / g.bpm / 4;
       const t = this.nextTime + (this.step % 2 === 1 ? g.swing * sd : 0);
-      this.playStep(g, this.step, this.bar, t, sd);
+      if (this.retro) this.retroStep(t, sd);
+      else this.playStep(g, this.step, this.bar, t, sd);
       this.nextTime += sd;
       this.step = (this.step + 1) % 16;
       if (this.step === 0) this.bar++;
@@ -154,11 +164,24 @@ export class AudioEngine {
     }
   }
 
+  private retroStep(t: number, sd: number): void {
+    const ctx = this.ctx!;
+    const s = this.step;
+    if (s % 4 === 0) I.pluck(ctx, this.musicSum, t, 45 + (this.bar % 4) * 3, sd * 1.5, 'square', 0.25, 1200);
+    if (s % 8 === 4) I.blip(ctx, this.musicSum, t, 880, 0.12, 0.05);
+    if (s === 14 && this.bar % 2 === 1) I.blip(ctx, this.musicSum, t, 1320, 0.1, 0.04);
+  }
+
   private playStep(g: GenreDef, step: number, bar: number, t: number, sd: number): void {
     const ctx = this.ctx!;
     const inten = this.intensity;
-    const chord = g.chords[bar % g.chords.length];
+    const sectionBars = BAL.music.sectionBars;
+    const section = Math.floor(bar / sectionBars);
+    const prog = g.progressions[Math.floor(bar / BAL.music.progressionBars) % g.progressions.length];
+    const chord = prog[bar % prog.length];
+    const shift = KEY_SHIFTS[Math.floor(bar / BAL.music.keyChangeBars) % KEY_SHIFTS.length];
     const duck = this.duckFactor();
+    const vi = (arr: unknown[]): number => section % arr.length;
 
     const cutoff =
       (g.cutoffBase + (g.cutoffOpen - g.cutoffBase) * inten) *
@@ -167,36 +190,55 @@ export class AudioEngine {
     this.musicFilter.frequency.setTargetAtTime(Math.max(120, cutoff), t, 0.06);
     this.musicGain.gain.setTargetAtTime(this.musicVol * (0.15 + 0.85 * duck), t, 0.08);
 
-    if (hit(g.kick, step)) {
+    if (step === 0 && bar % sectionBars === 0 && bar > 0) {
+      I.cymbal(ctx, this.musicSum, t, 0.18);
+      I.riser(ctx, this.musicSum, t, sd * 4, 0.12);
+    }
+
+    const kick = g.kicks[vi(g.kicks)];
+    if (hit(kick, step)) {
       I.kick(ctx, this.musicSum, t, 0.95);
       this.scGain.gain.cancelScheduledValues(t);
       this.scGain.gain.setValueAtTime(0.45, t);
       this.scGain.gain.linearRampToValueAtTime(1, t + sd * 1.8);
     }
-    if (hit(g.snare, step)) I.snare(ctx, this.musicSum, t, 0.42);
-    if (inten > 0.12 && hit(g.hat, step)) {
+    const snare = g.snares[vi(g.snares)];
+    if (hit(snare, step)) I.snare(ctx, this.musicSum, t, 0.42);
+    const fillBar = bar % sectionBars === sectionBars - 1;
+    if (fillBar && (step === 14 || step === 15)) I.snare(ctx, this.musicSum, t, 0.3);
+
+    if (inten > 0.12 && hit(g.hats[vi(g.hats)], step)) {
       I.hat(ctx, this.musicSum, t, false, step % 4 === 2 ? 0.3 : 0.18);
     }
-    if (inten > 0.4 && hit(g.ohat, step)) I.hat(ctx, this.musicSum, t, true, 0.22);
+    if (inten > 0.4 && hit(g.ohats[vi(g.ohats)], step)) I.hat(ctx, this.musicSum, t, true, 0.22);
 
-    const b = g.bass[step];
+    const bassPat = g.basses[vi(g.basses)];
+    const b = bassPat[step];
     if (b !== null && b !== undefined) {
-      I.bass(ctx, this.scGain, t, chord[0] - 24 + b, g.bassDur * sd, g.bassKind, 0.5);
+      I.bass(ctx, this.scGain, t, chord[0] - 24 + b + shift, g.bassDur * sd, g.bassKind, 0.5);
     }
     if (g.pad && inten > 0.18 && step === 0) {
-      I.pad(ctx, this.scGain, t, chord, 16 * sd * 0.98, 0.1);
+      I.pad(ctx, this.scGain, t, chord.map((m) => m + shift), 16 * sd * 0.98, 0.1);
     }
-    const a = g.arp[step];
-    if (inten > 0.3 && a !== null && a !== undefined) {
-      I.pluck(ctx, this.arpBus, t, chord[a % chord.length] + 12, 0.13, 'square', 0.2);
+    const arpGate = 0.3 - Math.min(0.12, section * 0.02);
+    if (g.arps.length > 0 && inten > arpGate) {
+      const a = g.arps[vi(g.arps)][step];
+      if (a !== null && a !== undefined) {
+        I.pluck(ctx, this.arpBus, t, chord[a % chord.length] + 12 + shift, 0.13, 'square', 0.2);
+      }
     }
-    const l = g.lead[step];
-    if (inten > 0.62 && l !== null && l !== undefined) {
-      I.lead(ctx, this.leadBus, t, chord[l % chord.length] + 12, sd * 2.5, 0.24);
+    const leadGate = 0.62 - Math.min(0.2, section * 0.03);
+    if (g.leads.length > 0 && inten > leadGate) {
+      const l = g.leads[vi(g.leads)][step];
+      if (l !== null && l !== undefined) {
+        I.lead(ctx, this.leadBus, t, chord[l % chord.length] + 12 + shift, sd * 2.5, 0.24);
+      }
     }
-    const cb = g.cowbell[step];
-    if (g.cowbell.length > 0 && inten > 0.32 && cb !== null && cb !== undefined) {
-      I.cowbell(ctx, this.musicSum, t, chord[0] + 12 + cb, 0.24);
+    if (g.cowbells.length > 0 && inten > 0.32) {
+      const cb = g.cowbells[vi(g.cowbells)][step];
+      if (cb !== null && cb !== undefined) {
+        I.cowbell(ctx, this.musicSum, t, chord[0] + 12 + cb + shift, 0.24);
+      }
     }
   }
 
@@ -236,6 +278,53 @@ export class AudioEngine {
     const ctx = this.ctx;
     if (!ctx) return;
     I.blip(ctx, this.sfxGain, ctx.currentTime, 880, 0.18, 0.05);
+  }
+
+  eventStinger(id: string): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    if (id === 'golden') {
+      I.blip(ctx, this.sfxGain, t, 1046, 0.3, 0.2);
+      I.blip(ctx, this.sfxGain, t + 0.1, 1568, 0.3, 0.25);
+    } else if (id === 'tunnel') {
+      I.boom(ctx, this.sfxGain, t, 0.4);
+    } else {
+      I.blip(ctx, this.sfxGain, t, 523, 0.25, 0.12);
+      I.blip(ctx, this.sfxGain, t + 0.08, 784, 0.25, 0.14);
+    }
+  }
+
+  sirenStart(): void {
+    const ctx = this.ctx;
+    if (!ctx || this.sirenOsc) return;
+    this.sirenOsc = ctx.createOscillator();
+    this.sirenOsc.type = 'triangle';
+    this.sirenGain = ctx.createGain();
+    this.sirenGain.gain.value = 0.08;
+    const lfo = ctx.createOscillator();
+    lfo.type = 'square';
+    lfo.frequency.value = 2.2;
+    const lfoGain = ctx.createGain();
+    lfoGain.gain.value = 180;
+    lfo.connect(lfoGain);
+    lfoGain.connect(this.sirenOsc.frequency);
+    this.sirenOsc.frequency.value = 700;
+    this.sirenOsc.connect(this.sirenGain);
+    this.sirenGain.connect(this.sfxGain);
+    this.sirenOsc.start();
+    lfo.start();
+    this.sirenOsc.onended = () => lfo.stop();
+  }
+
+  sirenStop(): void {
+    if (!this.ctx || !this.sirenOsc || !this.sirenGain) return;
+    const osc = this.sirenOsc;
+    const g = this.sirenGain;
+    this.sirenOsc = null;
+    this.sirenGain = null;
+    g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.1);
+    osc.stop(this.ctx.currentTime + 0.4);
   }
 
   engineStart(): void {
