@@ -38,6 +38,16 @@ export const BAL = {
   },
   camera: { height: 4.5, depth: 0.84, behind: 7, drawDist: 260, horizon: 0.4 },
   crash: { slowmo: 0.3, duration: 1.4 },
+  upgrades: {
+    maxLevel: 5,
+    handling: { base: 120, steerPerLvl: 0.9, dragPerLvl: 2 },
+    nitro: { base: 150, durPerLvl: 0.5 },
+    shield: { base: 200, chancePerLvl: 0.12 },
+    slipstream: { base: 130, chargePerLvl: 0.2 },
+    contracts: { base: 180, voltPerLvl: 0.12 },
+  },
+  perks: { choiceCount: 3 },
+  quests: { slots: 3, rerollBase: 50 },
 } as const;
 
 export type PresetId = keyof typeof BAL.presets;

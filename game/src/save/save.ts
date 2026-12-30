@@ -1,9 +1,25 @@
+import type { UpgradeId } from '../garage/garage';
+
+export interface QuestState {
+  tpl: string;
+  target: number;
+  progress: number;
+  reward: number;
+  done: boolean;
+}
+
 export interface SaveData {
-  v: 1;
+  v: 2;
   garageVolts: number;
   best: Record<string, number>;
   totalRuns: number;
   settings: { music: number; sfx: number; haptics: boolean; lang: 'ru' | 'en' };
+  upgrades: Record<UpgradeId, number>;
+  cosmetics: { hue: number; underglow: boolean; trail: number; plate: string; retroSkin: boolean };
+  quests: QuestState[];
+  rerolls: { date: string; counts: number[] };
+  daily: { date: string; best: number };
+  stats: { nearMisses: number; distance: number; nitroTime: number; maxCombo: number; banked: number };
 }
 
 export interface SaveBackend {
@@ -11,13 +27,24 @@ export interface SaveBackend {
   save(d: SaveData): void;
 }
 
+export function today(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+}
+
 export function defaultSave(): SaveData {
   return {
-    v: 1,
+    v: 2,
     garageVolts: 0,
     best: {},
     totalRuns: 0,
     settings: { music: 0.8, sfx: 0.9, haptics: true, lang: 'ru' },
+    upgrades: { handling: 0, nitro: 0, shield: 0, slipstream: 0, contracts: 0 },
+    cosmetics: { hue: 185, underglow: true, trail: 1, plate: 'SYNTH', retroSkin: false },
+    quests: [],
+    rerolls: { date: today(), counts: [0, 0, 0] },
+    daily: { date: today(), best: 0 },
+    stats: { nearMisses: 0, distance: 0, nitroTime: 0, maxCombo: 0, banked: 0 },
   };
 }
 
@@ -27,9 +54,22 @@ export class LocalSave implements SaveBackend {
     try {
       const raw = localStorage.getItem(this.key);
       if (!raw) return defaultSave();
-      const d = JSON.parse(raw) as SaveData;
-      if (d.v !== 1) return defaultSave();
-      return { ...defaultSave(), ...d };
+      const d = JSON.parse(raw) as Partial<Omit<SaveData, 'v'>> & { v?: number };
+      const def = defaultSave();
+      if (d.v !== 1 && d.v !== 2) return def;
+      const merged: SaveData = {
+        ...def,
+        ...d,
+        v: 2,
+        upgrades: { ...def.upgrades, ...(d.upgrades ?? {}) },
+        cosmetics: { ...def.cosmetics, ...(d.cosmetics ?? {}) },
+        settings: { ...def.settings, ...(d.settings ?? {}) },
+        stats: { ...def.stats, ...(d.stats ?? {}) },
+        quests: d.quests ?? [],
+        rerolls: d.rerolls?.date === today() ? d.rerolls : def.rerolls,
+        daily: d.daily?.date === today() ? d.daily : def.daily,
+      };
+      return merged;
     } catch {
       return defaultSave();
     }
