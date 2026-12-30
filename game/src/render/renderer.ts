@@ -1,6 +1,7 @@
 import { BAL } from '../core/balance';
 import type { Game } from '../core/game';
 import type { Fx } from './fx';
+import { RetroGame } from '../retro/retro';
 import { drawCar } from './cars';
 
 interface Proj { sx: number; sy: number; scale: number }
@@ -75,7 +76,7 @@ export class Renderer {
   render(g: Game, fx: Fx): void {
     const { ctx, w, h } = this;
     if (g.retro) {
-      this.renderRetro(g);
+      this.renderRetro(g.retroState!);
       fx.draw(ctx, w, h);
       return;
     }
@@ -202,13 +203,14 @@ export class Renderer {
 
   private drawSky(horizon: number, pal: Palette): void {
     const { ctx, w } = this;
+    const M = Math.max(w, this.h) * 0.35;
     const sky = ctx.createLinearGradient(0, 0, 0, horizon);
     sky.addColorStop(0, pal.sky[0]);
     sky.addColorStop(0.5, pal.sky[1]);
     sky.addColorStop(0.85, pal.sky[2]);
     sky.addColorStop(1, pal.sky[3]);
     ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, w, horizon + 1);
+    ctx.fillRect(-M, -M, w + 2 * M, horizon + M + 1);
 
     if (pal.stars) {
       ctx.fillStyle = 'rgba(255,255,255,0.8)';
@@ -246,20 +248,21 @@ export class Renderer {
     ctx.shadowColor = `rgb(${pal.grid})`;
     ctx.shadowBlur = 12;
     ctx.beginPath();
-    ctx.moveTo(0, horizon);
-    ctx.lineTo(w, horizon);
+    ctx.moveTo(-M, horizon);
+    ctx.lineTo(w + M, horizon);
     ctx.stroke();
     ctx.shadowBlur = 0;
   }
 
   private drawGround(horizon: number, travel: number, pal: Palette, drawDist: number): void {
     const { ctx, w, h } = this;
+    const M = Math.max(w, h) * 0.35;
     ctx.fillStyle = pal.ground;
-    ctx.fillRect(0, horizon, w, h - horizon);
+    ctx.fillRect(-M, horizon, w + 2 * M, h - horizon + M);
 
     ctx.strokeStyle = `rgba(${pal.grid},0.28)`;
     ctx.lineWidth = 1;
-    for (let k = -14; k <= 14; k++) {
+    for (let k = -22; k <= 22; k++) {
       if (Math.abs(k) < 2) continue;
       const x = k * 4;
       const a = this.project(x, -4, horizon);
@@ -276,8 +279,8 @@ export class Renderer {
       const alpha = Math.max(0.04, 0.3 - z / 900);
       ctx.strokeStyle = `rgba(${pal.grid},${alpha})`;
       ctx.beginPath();
-      ctx.moveTo(0, p.sy);
-      ctx.lineTo(w, p.sy);
+      ctx.moveTo(-M, p.sy);
+      ctx.lineTo(w + M, p.sy);
       ctx.stroke();
     }
   }
@@ -393,47 +396,43 @@ export class Renderer {
     }
   }
 
-  private renderRetro(g: Game): void {
+  private renderRetro(r: RetroGame): void {
     const { ctx, w, h } = this;
-    ctx.fillStyle = '#9bbc0f';
+    const cols = r.innerCols + 2;
+    const cell = Math.floor(Math.min(w / cols, (h * 0.92) / r.rows));
+    const ox = Math.floor((w - cols * cell) / 2);
+    const oy = Math.floor((h - r.rows * cell) / 2);
+    ctx.fillStyle = '#b8c4b0';
     ctx.fillRect(0, 0, w, h);
-    const horizon = h * 0.3;
-    const travel = g.distance;
-    ctx.fillStyle = '#8bac0f';
-    ctx.fillRect(0, horizon, w, h - horizon);
-    const roadL = w * 0.2;
-    const roadR = w * 0.8;
-    ctx.fillStyle = '#9bbc0f';
-    ctx.fillRect(roadL, horizon, roadR - roadL, h - horizon);
-    ctx.fillStyle = '#0f380f';
-    for (let i = 0; i < 12; i++) {
-      const y = horizon + ((i * 60 + travel * 2) % (h - horizon));
-      const t = (y - horizon) / (h - horizon);
-      ctx.fillRect(w / 2 - 3 - (w / 2 - roadL) * t * 0.3, y, 6, 20 * t + 4);
+    const px = (c: number): number => ox + (c + 1) * cell;
+    const py = (row: number): number => oy + row * cell;
+    ctx.strokeStyle = 'rgba(60,80,60,0.18)';
+    ctx.lineWidth = 1;
+    for (let c = 0; c < r.innerCols; c++) {
+      for (let row = 0; row < r.rows; row++) {
+        ctx.strokeRect(px(c) + 1, py(row) + 1, cell - 2, cell - 2);
+      }
     }
-    for (const lane of [0, 1, 2]) {
-      const x = w / 2 + (lane - 1) * (roadR - roadL) / 3;
-      ctx.fillRect(x - 2, horizon, 4, h - horizon);
+    const block = (c: number, row: number): void => {
+      const x = px(c);
+      const y = py(row);
+      ctx.fillStyle = '#141c14';
+      ctx.fillRect(x + 1, y + 1, cell - 2, cell - 2);
+      ctx.strokeStyle = '#f0f4ec';
+      ctx.lineWidth = Math.max(1, cell * 0.08);
+      ctx.strokeRect(x + 2, y + 2, cell - 4, cell - 4);
+    };
+    for (let row = 0; row < r.rows; row++) {
+      if (row % 5 === 4) continue;
+      block(-1, row);
+      block(r.innerCols, row);
     }
-    const cars = [...g.traffic.cars].sort((a, b) => b.z - a.z);
-    for (const c of cars) {
-      if (c.z < -4 || c.z > 200) continue;
-      const t = Math.max(0.05, 1 - c.z / 200);
-      const y = horizon + t * (h - horizon) * 0.9;
-      const x = w / 2 + (c.x / BAL.roadHalf) * (roadR - roadL) / 2 * t;
-      const cw = 30 * t + 8;
-      ctx.fillStyle = '#0f380f';
-      ctx.fillRect(x - cw / 2, y - cw, cw, cw * 1.4);
-      ctx.fillStyle = '#9bbc0f';
-      ctx.fillRect(x - cw / 2 + 3, y - cw + 3, cw - 6, cw * 0.4);
+    for (const e of r.enemies) {
+      for (const [c, row] of RetroGame.cells(e.lane, e.row)) {
+        if (row < 0 || row >= r.rows) continue;
+        block(c, row);
+      }
     }
-    const px = w / 2 + (g.playerX / BAL.roadHalf) * (roadR - roadL) / 2;
-    const py = h * 0.85;
-    ctx.fillStyle = '#0f380f';
-    ctx.fillRect(px - 22, py - 60, 44, 60);
-    ctx.fillStyle = '#9bbc0f';
-    ctx.fillRect(px - 16, py - 54, 32, 18);
-    ctx.fillRect(px - 18, py - 12, 10, 8);
-    ctx.fillRect(px + 8, py - 12, 10, 8);
+    for (const [c, row] of RetroGame.cells(r.playerLane, r.playerRow)) block(c, row);
   }
 }
