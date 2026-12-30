@@ -16,7 +16,7 @@ export interface TrafficCar {
   hue: number;
 }
 
-export type Phase = 'boot' | 'menu' | 'running' | 'checkpoint' | 'crashing' | 'results' | 'paused';
+export type Phase = 'boot' | 'menu' | 'running' | 'checkpoint' | 'perk' | 'crashing' | 'results' | 'paused';
 
 export interface RunResult {
   score: number;
@@ -37,6 +37,10 @@ export interface GameEvents {
   nitroStart: () => void;
   nitroEnd: () => void;
   combo: (mul: number) => void;
+  shieldBreak: () => void;
+  phantom: () => void;
+  phoenix: () => void;
+  adrenaline: () => void;
 }
 
 export interface TrafficEvents {
