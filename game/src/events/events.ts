@@ -71,7 +71,7 @@ export class EventSystem {
         this.active = { id, t: 0, dur: DUR[id] };
         n.started = id;
         if (id === 'roadworks') c.traffic.spawnCones(c.rng.int(BAL.lanes));
-        if (id === 'convoy') c.traffic.spawnConvoy();
+        if (id === 'convoy') c.traffic.spawnConvoy(c.speed);
         if (id === 'rival') c.traffic.spawnRival(c.speed);
         if (id === 'wall') c.traffic.forceWall();
         if (id === 'chase') this.chaseZ = -45;

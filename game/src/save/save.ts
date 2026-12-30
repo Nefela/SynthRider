@@ -14,7 +14,7 @@ export interface SaveData {
   garageVolts: number;
   best: Record<string, number>;
   totalRuns: number;
-  settings: { music: number; sfx: number; haptics: boolean; lang: 'ru' | 'en'; tuning: Tuning };
+  settings: { music: number; sfx: number; haptics: boolean; lang: 'ru' | 'en'; tuning: Tuning; retroLanes: number };
   upgrades: Record<UpgradeId, number>;
   cosmetics: { hue: number; underglow: boolean; trail: number; plate: string; retroSkin: boolean };
   quests: QuestState[];
@@ -39,7 +39,7 @@ export function defaultSave(): SaveData {
     garageVolts: 0,
     best: {},
     totalRuns: 0,
-    settings: { music: 0.8, sfx: 0.9, haptics: true, lang: 'ru', tuning: defaultTuning() },
+    settings: { music: 0.8, sfx: 0.9, haptics: true, lang: 'ru', tuning: defaultTuning(), retroLanes: 3 },
     upgrades: { handling: 0, nitro: 0, shield: 0, slipstream: 0, contracts: 0 },
     cosmetics: { hue: 185, underglow: true, trail: 1, plate: 'SYNTH', retroSkin: false },
     quests: [],
