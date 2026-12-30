@@ -94,3 +94,7 @@ button.safe { border-color: #05ffa1; color: #05ffa1; box-shadow: 0 0 14px rgba(5
 .bad { color: #ff5c8a; }
 .best { color: #ffd319; text-shadow: 0 0 12px rgba(255, 211, 25, 0.8); }
 #pause h2, #results h2 { margin-bottom: 6px; }
+
+#genres, #genres-pause { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.genre { padding: 8px 14px; font-size: 12px; letter-spacing: 1.5px; border-color: #5a4a8a; color: #b8a6e8; box-shadow: none; border-radius: 20px; }
+.genre.selected { border-color: #ff2a6d; color: #ff5c8a; box-shadow: 0 0 12px rgba(255, 42, 109, 0.45); }

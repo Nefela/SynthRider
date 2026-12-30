@@ -11,7 +11,7 @@ const check = (name, ok, extra = '') => {
 
 const browser = await chromium.launch({
   executablePath: '/opt/playwright-browsers/chromium-1187/chrome-linux/chrome',
-  args: ['--no-sandbox', '--use-gl=swiftshader'],
+  args: ['--no-sandbox', '--use-gl=swiftshader', '--autoplay-policy=no-user-gesture-required'],
 });
 const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
 page.on('pageerror', (e) => console.log('PAGE ERROR:', e.message));
@@ -24,6 +24,12 @@ await page.screenshot({ path: SHOTS + '01-boot.png' });
 await page.click('#boot');
 await page.waitForTimeout(200);
 check('menu shown', await page.isVisible('#menu'));
+const a0 = await page.evaluate(() => ({ state: window.__audio.state, steps: window.__audio.stepCount }));
+check('audio unlocked', a0.state === 'running', JSON.stringify(a0));
+await page.waitForTimeout(1200);
+const a1 = await page.evaluate(() => ({ steps: window.__audio.stepCount, level: window.__audio.getLevel() }));
+check('music scheduler running', a1.steps > 8, JSON.stringify(a1));
+check('audio signal present', a1.level > 0.001, `level=${a1.level.toFixed(4)}`);
 await page.screenshot({ path: SHOTS + '02-menu.png' });
 
 await page.click('#btn-start');
@@ -38,6 +44,13 @@ check('run started', s1.phase === 'running', JSON.stringify(s1));
 check('score accumulates', s1.score > 0);
 check('traffic spawned', s1.cars > 0);
 await page.screenshot({ path: SHOTS + '03-gameplay.png' });
+
+await page.evaluate(() => window.__audio.setGenre('phonk'));
+await page.waitForTimeout(2600);
+check('genre switches live', await page.evaluate(() => window.__audio.genre) === 'phonk');
+await page.evaluate(() => window.__audio.setGenre('synthwave'));
+const runLevel = await page.evaluate(() => window.__audio.getLevel());
+check('music louder while driving', runLevel > 0.001, `level=${runLevel.toFixed(4)}`);
 
 await page.keyboard.down('ArrowLeft');
 await page.waitForTimeout(450);
